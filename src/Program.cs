@@ -1,0 +1,303 @@
+﻿using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+
+namespace Ouvrier;
+
+static class Program
+{
+    [STAThread]
+    static void Main(string[] args)
+    {
+        ApplicationConfiguration.Initialize();
+        Brand.MigrateData();
+        // en cas de plantage : on remet les icônes en place et on note l'erreur
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => Crash(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash(e.ExceptionObject as Exception);
+
+        if (args.Contains("--uninstall")) { Installer.Uninstall(args.Contains("--quiet")); return; }
+        if (args.Length >= 2 && args[0] == "--setup-snap") { ChefForm.RunSetup(args[1]); return; }
+        if (args.Length >= 2 && args[0] == "--make-icon") { MakeIco(args[1]); return; }
+        // le même exécutable sert d'installateur quand il s'appelle « …Setup.exe »
+        if (args.Contains("--setup") || Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "").Contains("setup", StringComparison.OrdinalIgnoreCase))
+        { ChefForm.RunSetup(); return; }
+        if (args.Length >= 2 && args[0] == "--preview") { Preview(args[1]); return; }
+        if (args.Length >= 2 && args[0] == "--icons") { DumpIcons(args[1]); return; }
+        if (args.Length >= 2 && args[0] == "--movetest") { MoveTest(args[1]); return; }
+        if (args.Length >= 1 && args[0] == "--undo") { IconMover.UndoMoves(); IconMover.Close(); return; }
+        if (args.Length >= 2 && args[0] == "--chef") { using var a = new App(false, headless: true); ChefForm.Snapshot(a, args[1]); return; }
+        if (args.Length >= 1 && args[0] == "--save-layout") { IconMover.SaveLayout(); IconMover.Close(); return; }
+        if (args.Length >= 1 && args[0] == "--restore-layout") { IconMover.RestoreLayout(); IconMover.Close(); return; }
+        if (args.Length >= 2 && args[0] == "--restore-dump") { RestoreDump(args[1]); IconMover.Close(); return; }
+
+        if (args.Length >= 1 && args[0] == "--quit")
+        {
+            // demande à l'ouvrier déjà lancé de quitter proprement
+            if (EventWaitHandle.TryOpenExisting(App.QuitEventName, out var ev)) { ev.Set(); ev.Dispose(); }
+            return;
+        }
+
+        using var mutex = new Mutex(true, @"Local\" + Brand.Id, out bool first);
+        if (!first) return;
+
+        using var app = new App(demo: args.Contains("--demo"), forceTop: args.Contains("--top"));
+        app.Test = args.FirstOrDefault(a => a.StartsWith("--test="))?[7..];
+        app.TracePath = args.FirstOrDefault(a => a.StartsWith("--trace="))?[8..];
+        Prof.On = app.TracePath != null;
+        if (float.TryParse(args.FirstOrDefault(a => a.StartsWith("--quit="))?[7..], System.Globalization.CultureInfo.InvariantCulture, out var q)) app.QuitAfter = q;
+        Application.Run();
+    }
+
+    /// <summary>Icône de l'exécutable (caisse à outils) en plusieurs tailles, images PNG dans un .ico.</summary>
+    static void MakeIco(string path)
+    {
+        int[] sizes = { 16, 20, 24, 32, 40, 48, 64, 128, 256 };
+        var pngs = sizes.Select(sz =>
+        {
+            using var bmp = new Bitmap(sz, sz, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.ScaleTransform(1.12f * sz / 32f, 1.12f * sz / 32f);
+                Art.Toolbox(g, 14.3f, 6f, 24f, 15f);
+            }
+            using var ms = new MemoryStream();
+            bmp.Save(ms, ImageFormat.Png);
+            return ms.ToArray();
+        }).ToList();
+        using var w = new BinaryWriter(File.Create(path));
+        w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length);
+        int offset = 6 + 16 * sizes.Length;
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            w.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i])); w.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i]));
+            w.Write((byte)0); w.Write((byte)0); w.Write((short)1); w.Write((short)32);
+            w.Write(pngs[i].Length); w.Write(offset);
+            offset += pngs[i].Length;
+        }
+        foreach (var p in pngs) w.Write(p);
+    }
+
+    static void Crash(Exception ex)
+    {
+        try { IconMover.RestoreAll(); } catch { }
+        try
+        {
+            var dir = Brand.DataDir;
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "crash.log"), $"{DateTime.Now:s}\n{ex}\n\n");
+        }
+        catch { }
+        Environment.Exit(1);
+    }
+
+
+    static void MoveTest(string path)
+    {
+        var lines = new List<string>();
+        DesktopIcons.TryRead(out var list, out _);
+        lines.Add("canMove=" + IconMover.CanMove);
+        var ic = list.FirstOrDefault();
+        var h = IconHandle.Grab(ic);
+        lines.Add("grab=" + (h != null) + " name=" + ic?.Name);
+        if (h != null)
+        {
+            int idx = IconMover.Find(ic.Name, ic.Index);
+            IconMover.TryGetPos(idx, out var p0); lines.Add("orig=" + p0);
+            h.Offset(37, 13); Thread.Sleep(400);
+            IconMover.TryGetPos(idx, out var p1); lines.Add("after +37,+13 => " + p1);
+            DesktopIcons.TryRead(out var l2, out _); lines.Add("glyph now " + l2.First(x => x.Name == ic.Name).Glyph);
+            h.Restore(); Thread.Sleep(300);
+            IconMover.TryGetPos(idx, out var p2); lines.Add("restored => " + p2);
+        }
+        File.WriteAllLines(path, lines);
+    }
+    /// <summary>Remet les icônes aux places d'un fichier produit par --icons (outil de test).</summary>
+    static void RestoreDump(string path)
+    {
+        if (!DesktopIcons.TryRead(out var list, out _)) return;
+        var now = list.ToDictionary(i => i.Name, i => i, StringComparer.Ordinal);
+        var moves = new List<(int I, Point P)>();
+        foreach (var line in File.ReadAllLines(path).Skip(1))
+        {
+            var parts = line.Split(" | ");
+            if (parts.Length < 3 || !now.TryGetValue(parts[0], out var ic)) continue;
+            var m = System.Text.RegularExpressions.Regex.Match(parts[2], @"X=([-\d.]+),Y=([-\d.]+)");
+            if (!m.Success) continue;
+            float gx = float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            float gy = float.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+            int dx = (int)MathF.Round(gx - ic.Glyph.X), dy = (int)MathF.Round(gy - ic.Glyph.Y);
+            if (dx == 0 && dy == 0) continue;
+            int i = IconMover.Find(ic.Name, ic.Index);
+            if (i >= 0 && IconMover.TryGetPos(i, out var p)) moves.Add((i, new Point(p.X + dx, p.Y + dy)));
+        }
+        IconMover.Acquire();
+        foreach (var (i, p) in moves) IconMover.SetPos(i, p);
+        IconMover.Release();
+    }
+
+    static void DumpIcons(string path)
+    {
+        bool ok = DesktopIcons.TryRead(out var list, out var lv);
+        var lines = new List<string> { $"ok={ok} lv=0x{lv.ToInt64():X} dpi={Native.GetDpiForWindow(lv)} count={list.Count}" };
+        foreach (var i in list) lines.Add($"{i.Name} | box={i.Box} | glyph={i.Glyph}");
+        File.WriteAllLines(path, lines);
+    }
+
+    /// <summary>Planche de toutes les poses (pour vérifier le dessin sans lancer l'appli).</summary>
+    static void Preview(string path)
+    {
+        const float sc = 3f;
+        var poses = new List<(string, CharState)>
+        {
+            ("Debout", new CharState { Pose = Pose.Stand }),
+            ("Marche 1", new CharState { Pose = Pose.Walk, WalkPhase = 0.6f }),
+            ("Marche 2", new CharState { Pose = Pose.Walk, WalkPhase = 2.2f }),
+            ("Marteau haut", new CharState { Pose = Pose.Hammer, HammerPhase = 0.48f, LookX = 0.6f }),
+            ("Marteau frappe", new CharState { Pose = Pose.Hammer, HammerPhase = 0.65f, LookX = 0.6f }),
+            ("Clope repos", new CharState { Pose = Pose.Sit, HandToMouth = 0, CigGlow = 0.4f }),
+            ("Clope bouche", new CharState { Pose = Pose.Sit, HandToMouth = 1, CigGlow = 1f, EyesClosed = true }),
+            ("Pouce", new CharState { Pose = Pose.Thumbs, Wink = true }),
+            ("Surprise", new CharState { Pose = Pose.Surprise, MouthO = true }),
+            ("Sieste", new CharState { Pose = Pose.Nap, EyesClosed = true, Snot = 0.8f }),
+            ("Balai", new CharState { Pose = Pose.Sweep, SweepPhase = 0.8f }),
+            ("Etirement", new CharState { Pose = Pose.Stretch, EyesClosed = true, MouthO = true }),
+            ("Porte icone", new CharState { Pose = Pose.Walk, WalkPhase = 0.9f, ArmsUp = true }),
+            ("Cafe", new CharState { Pose = Pose.Sit, Prop = Prop.Coffee, HandToMouth = 1, EyesClosed = true }),
+            ("Tournis", new CharState { Pose = Pose.Stand, Dizzy = true }),
+            ("Ragdoll", new CharState { Pose = Pose.Stand, Scared = true }),
+            ("Chiffon", new CharState { Pose = Pose.Wipe, WipePhase = 0.8f, LookX = 0.5f }),
+            ("Noeud", new CharState { Pose = Pose.Wipe, WipePhase = 2.4f, Rope = true, LookX = 0.5f }),
+            ("Momo", new CharState { Pose = Pose.Stand }),
+            ("Momo lance", new CharState { Pose = Pose.Throw }),
+            ("Momo sandwich", new CharState { Pose = Pose.Sit, Prop = Prop.Sandwich, HandToMouth = 0.7f }),
+            ("Momo surpris", new CharState { Pose = Pose.Surprise, MouthO = true }),
+            ("Arme le pied", new CharState { Pose = Pose.Kick, KickPhase = -1 }),
+            ("Shoote", new CharState { Pose = Pose.Kick, KickPhase = 1 }),
+        };
+        var damages = new[] { WearKind.Dust, WearKind.Web, WearKind.Crack, WearKind.Leak, WearKind.Stain };
+        int cw = (int)(100 * sc), ch = (int)(110 * sc);
+        int cols = 5, rows = (poses.Count + 1 + damages.Length + cols - 1) / cols + 2; // + une rangée pour le hamac, une pour le télescopique
+        using var bmp = new Bitmap(cw * cols, ch * rows, PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.Clear(Color.FromArgb(70, 110, 150));
+        using var f = new Font("Segoe UI", 14, FontStyle.Bold, GraphicsUnit.Pixel);
+        for (int i = 0; i < poses.Count; i++)
+        {
+            var (name, st) = poses[i];
+            float x = (i % cols) * cw, y = (i / cols) * ch;
+            g.DrawString(name, f, Brushes.White, x + 6, y + 4);
+            var s = g.Save();
+            g.TranslateTransform(x + cw / 2f - 10, y + ch - 20);
+            g.ScaleTransform(sc, sc);
+            Art.Use(name.StartsWith("Momo") ? Look.Momo : Look.Gege);
+            if (name.StartsWith("Marteau") || st.Pose == Pose.Wipe)
+            {
+                // fausse icône pour caler le point d'impact
+                float icon = 44;
+                var r = new RectangleF(Art.HitPoint.X - 6, Art.HitPoint.Y - icon / 2, icon, icon);
+                using var b = new SolidBrush(Color.FromArgb(120, 255, 255, 255));
+                g.FillRectangle(b, r);
+            }
+            if (name == "Ragdoll")
+            {
+                var rd = new Ragdoll(new PointF(0, 0), 1, 1, new RectangleF(-5000, -5000, 10000, 10000), 9999);
+                rd.Grab(Ragdoll.Neck, new PointF(0, -44));
+                for (int k = 0; k < 40; k++) { rd.PinTarget = new PointF(k * 0.9f, -60 - k * 0.6f); rd.Step(1 / 60f); }
+                Art.DrawRagdoll(g, rd.P, 1, st, 0);
+                g.Restore(s);
+                continue;
+            }
+            if (st.ArmsUp)
+            {
+                using var b = new SolidBrush(Color.FromArgb(160, 255, 255, 255));
+                g.FillRectangle(b, -21.5f, Art.CarryHandsY - 2 - 43, 43, 43);
+            }
+            Art.DrawWorker(g, st);
+            g.Restore(s);
+            if (st.Pose == Pose.Sit)
+            {
+                Art.SitCig(st, out _, out _, out var tip);
+                using var p = new Pen(Color.Lime, 1);
+                g.DrawEllipse(p, x + cw / 2f - 10 + tip.X * sc - 3, y + ch - 20 + tip.Y * sc - 3, 6, 6);
+            }
+        }
+        Art.Use(Look.Gege);
+        // chantier
+        {
+            int i = poses.Count;
+            float x = (i % cols) * cw, y = (i / cols) * ch;
+            var G = new RectangleF(x + cw / 2f - 66, y + 120, 132, 132);
+            using (var b = new SolidBrush(Color.FromArgb(230, 90, 60))) g.FillRectangle(b, G);
+            Site.DrawSite(g, G, 0.45f, 1f, 2.75f, 0.3f, "45 %", true);
+        }
+        // dégâts (usure)
+        for (int k = 0; k < damages.Length; k++)
+        {
+            int i = poses.Count + 1 + k;
+            float x = (i % cols) * cw, y = (i / cols) * ch;
+            g.DrawString(damages[k].ToString(), f, Brushes.White, x + 6, y + 4);
+            var G = new RectangleF(x + cw / 2f - 60, y + 50, 120, 120);
+            if (damages[k] != WearKind.Stain) FakeIcon(g, G, k);
+            var look = new DamageLook(damages[k], 11 + k * 7) { Severity = 0.9f, Time = 1.2f, Puddle = 0.7f };
+            if (damages[k] == WearKind.Leak)
+            {
+                look.Drips.Add(new Drip { Grow = 0.7f });
+                look.Drips.Add(new Drip { Falling = true, Y = 55 });
+                look.Ripples.Add(0.25f);
+            }
+            look.Paint(g, G, new PointF(x + cw / 2f, y + ch * 0.55f), sc);
+        }
+        // hamac (tendu, avec l'ouvrier dedans) et hamac qui pend
+        {
+            float y = (rows - 2) * ch;
+            g.DrawString("Hamac", f, Brushes.White, 6, y + 4);
+            var GA = new RectangleF(60, y + 90, 132, 132);
+            var GB = new RectangleF(GA.Right + 104 * sc, GA.Y, 132, 132);
+            FakeIcon(g, GA, 0); FakeIcon(g, GB, 2);
+            var h = new Hammock("a", "b") { Stage = HamStage.Full, Occupied = true, Load = 1 };
+            PointF a = Hammock.AnchorA(GA), b = Hammock.AnchorB(GB);
+            var ground = new PointF((GA.Right + GB.Left) / 2, GA.Top + GA.Height / 2 - Art.HitPoint.Y * sc);
+            h.DrawBack(g, a, b, sc, ground, 1);
+            var c = h.BodyCenter(a, b, sc);
+            var s = g.Save();
+            g.TranslateTransform(c.X, c.Y);
+            g.ScaleTransform(sc, sc);
+            Art.DrawWorker(g, new CharState { Pose = Pose.Lounge, EyesClosed = true, Snot = 0.7f });
+            g.Restore(s);
+            h.DrawFront(g, a, b, sc);
+
+            var GC = new RectangleF(GB.Right + 220, GA.Y, 132, 132);
+            FakeIcon(g, GC, 3);
+            new Hammock("c", "d") { Stage = HamStage.Drape }.DrawBack(g, Hammock.AnchorA(GC), default, sc, null, 1);
+        }
+        // télescopique : à vide, chargé fourches levées, et dans l'autre sens
+        {
+            float y = (rows - 1) * ch;
+            g.DrawString("Télescopique", f, Brushes.White, 6, y + 4);
+            const float ts = 1.45f;
+            var setups = new[] { (X: 380f, F: 1, Lift: 0f, Load: 0), (X: 870f, F: 1, Lift: 70f, Load: 3), (X: 1060f, F: -1, Lift: 16f, Load: 2) };
+            foreach (var (tx, tf, lift, load) in setups)
+            {
+                var v = new Telehandler { S = ts, Facing = tf, Pos = new PointF(tx, y + ch - 24), Lift = lift, TineLen = 48 / ts + 10, Wheel = 0.4f, Time = 0.1f, Moving = true };
+                Art.Use(tf > 0 ? Look.Gege : Look.Momo);
+                v.Draw(g, new CharState { Pose = Pose.Stand });
+                var b = v.LoadBottom();
+                for (int k = 0; k < load; k++) FakeIcon(g, new RectangleF(b.X - 24, b.Y - 48 - k * 53, 48, 48), k);
+            }
+            Art.Use(Look.Gege);
+        }
+        bmp.Save(path, ImageFormat.Png);
+    }
+
+    static void FakeIcon(Graphics g, RectangleF r, int k)
+    {
+        var cols = new[] { Color.FromArgb(255, 205, 90), Color.FromArgb(90, 170, 240), Color.FromArgb(120, 210, 120), Color.FromArgb(240, 120, 90), Color.FromArgb(200, 140, 230) };
+        using var path = Art.RoundRect(r.X + 6, r.Y + 6, r.Width - 12, r.Height - 12, 14);
+        using (var b = new System.Drawing.Drawing2D.LinearGradientBrush(r, ControlPaint.Light(cols[k % cols.Length]), cols[k % cols.Length], 90f)) g.FillPath(b, path);
+        using (var p = new Pen(Color.FromArgb(120, 0, 0, 0), 2)) g.DrawPath(p, path);
+    }
+}

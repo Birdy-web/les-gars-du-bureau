@@ -17,6 +17,7 @@ class Settings
     public bool Talk = true;        // bulles de dialogue
     public bool Discreet = true;    // se cachent pendant les jeux / vidéos en plein écran
     public bool Tele = true;        // ils vont parfois chercher le télescopique d'eux-mêmes
+    public bool AutoUpdate = true;  // installe tout seul les nouvelles versions publiées sur GitHub
 
     static string FilePath => Brand.DataFile("settings.ini");
 
@@ -39,6 +40,7 @@ class Settings
                 if (kv[0] == "talk") s.Talk = kv[1] == "1";
                 if (kv[0] == "discreet") s.Discreet = kv[1] == "1";
                 if (kv[0] == "tele") s.Tele = kv[1] == "1";
+                if (kv[0] == "autoupdate") s.AutoUpdate = kv[1] == "1";
             }
         }
         catch { }
@@ -52,7 +54,7 @@ class Settings
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             File.WriteAllText(FilePath,
                 $"size={Size.ToString(System.Globalization.CultureInfo.InvariantCulture)}\nontop={(OnTop ? 1 : 0)}\nwear={Wear}\nfixed={(Fixed ? 1 : 0)}\n" +
-                $"crew={Crew}\nfights={(Fights ? 1 : 0)}\ntalk={(Talk ? 1 : 0)}\ndiscreet={(Discreet ? 1 : 0)}\ntele={(Tele ? 1 : 0)}\n");
+                $"crew={Crew}\nfights={(Fights ? 1 : 0)}\ntalk={(Talk ? 1 : 0)}\ndiscreet={(Discreet ? 1 : 0)}\ntele={(Tele ? 1 : 0)}\nautoupdate={(AutoUpdate ? 1 : 0)}\n");
         }
         catch { }
     }
@@ -115,7 +117,7 @@ class App : IDisposable
         this.headless = headless;
         if (headless) hidden = true;
         Look.LoadAll();
-        if (!headless) IconMover.RecoverGrid();
+        if (!headless) { IconMover.RecoverGrid(); Updater.Cleanup(); }
         Wear = new WearManager(this);
         Loose = new LooseIcons(this);
         Poll();
@@ -287,6 +289,7 @@ class App : IDisposable
         if (coverT >= 0.25f) { coverT = 0; var tc = Prof.Start(); CheckCovered(); Prof.Stop("fenêtres qui recouvrent", tc); }
         if (timer != null && timer.Interval != Pace) timer.Interval = Pace;
         Stats.Tick(real);
+        Updater.Tick(this, real);
         if (Prof.Report() is string rep) Trace(rep);
 
         if (demoT > 0) { demoT -= dt; if (demoT <= 0) SimulateInstall(); }
@@ -672,6 +675,9 @@ class App : IDisposable
 
     // ------------------------------------------------------------------ actions du bureau du chef
     public void OpenChef(string tab) => ChefForm.Display(this, tab);
+
+    /// <summary>Petite bulle de la zone de notification.</summary>
+    public void Tip(string title, string text) => tray?.ShowBalloonTip(5000, title, text, ToolTipIcon.Info);
 
     public void Quit()
     {

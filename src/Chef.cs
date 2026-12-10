@@ -451,6 +451,11 @@ partial class ChefForm : Form
         Section(p, "Windows", ref y);
         var auto = NewSwitch(App.AutoStart, on => App.AutoStart = on);
         Row(p, ref y, "Lancer au démarrage", "L'équipe arrive dès que tu allumes le PC.", auto);
+        var upd = NewSwitch(c.AutoUpdate, on => { c.AutoUpdate = on; c.Save(); });
+        Row(p, ref y, "Mises à jour automatiques", "Les nouvelles versions publiées s'installent toutes seules.", upd);
+        var check = NewButton("Vérifier maintenant", async () => { await Updater.CheckNow(app); RefreshAll(); }, D(170));
+        Row(p, ref y, "Version " + Installer.Version, Updater.Status, check);
+        var updLabel = check.Parent.Controls.OfType<Label>().Last();
         p.Controls.Add(new Panel { Bounds = new Rectangle(0, y, 1, D(14)), BackColor = Paper });
 
         refreshers.Add(() =>
@@ -463,6 +468,8 @@ partial class ChefForm : Form
             undo.Text = n > 0 ? $"Remettre les icônes à leur place d'origine ({n})" : "Toutes les icônes sont à leur place d'origine";
             back.Enabled = IconMover.HasLayout;
             back.Text = IconMover.HasLayout ? $"Revenir à la photo du {IconMover.LayoutDate:dd/MM à HH:mm}" : "Pas encore de photo";
+            updLabel.Text = Updater.Status;
+            check.Enabled = !Updater.Busy;
         });
         return p;
     }

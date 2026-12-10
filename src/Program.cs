@@ -16,8 +16,9 @@ static class Program
         Application.ThreadException += (_, e) => Crash(e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash(e.ExceptionObject as Exception);
 
+        if (args.Contains("--update")) { Installer.SilentUpdate(); return; }
         if (args.Contains("--uninstall")) { Installer.Uninstall(args.Contains("--quiet")); return; }
-        if (args.Length >= 2 && args[0] == "--setup-snap") { ChefForm.RunSetup(args[1]); return; }
+        if (args.Length >= 2 && args[0] == "--setup-snap") { ChefForm.RunSetup(args[1], args.Contains("live")); return; }
         if (args.Length >= 2 && args[0] == "--make-icon") { MakeIco(args[1]); return; }
         // le même exécutable sert d'installateur quand il s'appelle « …Setup.exe »
         if (args.Contains("--setup") || Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "").Contains("setup", StringComparison.OrdinalIgnoreCase))

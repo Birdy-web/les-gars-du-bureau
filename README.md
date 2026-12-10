@@ -1,5 +1,14 @@
 # Les Gars du Bureau
 
+Deux ouvriers de chantier, **Gégé** et **Momo**, débarquent sur ton bureau Windows. Ce qu'ils vont y fabriquer ?
+À toi de le découvrir.
+
+**[Télécharger le setup](https://github.com/Birdy-web/les-gars-du-bureau/releases/latest)** (Windows 10/11, sans droits
+administrateur ni .NET à installer). Les nouvelles versions s'installent ensuite toutes seules.
+
+<details>
+<summary><b>Spoilers : tout ce qu'ils savent faire</b> (à ne lire que si tu veux gâcher la surprise)</summary>
+
 Une petite équipe d'ouvriers qui vit sur le bureau Windows : **Gégé** (casquette jaune, salopette bleue, caisse rouge)
 et **Momo** (casquette rouge, moustache, salopette ardoise, caisse bleue). Ils :
 
@@ -42,6 +51,8 @@ et **Momo** (casquette rouge, moustache, salopette ardoise, caisse bleue). Ils :
 - **Rapport de chantier** : réparations, dégâts, chantiers, icônes déménagées, pauses, bagarres gagnées,
   tirs réussis, mètres parcourus… pour aujourd'hui et depuis le début, par ouvrier.
 
+</details>
+
 Ils sont dessinés entièrement en vectoriel (pas d'image externe), les clics passent à travers eux,
 et ils restent **sous toutes les fenêtres, au-dessus des icônes** (ils passent devant quand tu cliques sur le bureau
 ou fais Win+D). Pendant un jeu ou une vidéo en plein écran, ils se cachent et se mettent en pause.
@@ -66,6 +77,17 @@ déménagées sont remises à leur place d'origine, et les raccourcis et donnée
 
 Si une ancienne version « Ouvrier Falcom » tourne, le setup l'arrête, reprend ses réglages, tenues, stats et icônes
 déménagées, et retire son démarrage automatique.
+
+## Mises à jour
+
+La version installée vérifie une minute après le démarrage, puis toutes les 6 heures, s'il existe une version plus
+récente sur la page [Releases](https://github.com/Birdy-web/les-gars-du-bureau/releases). Si oui, elle télécharge le
+setup, vérifie son empreinte SHA-256, l'équipe rentre proprement (icônes reposées) et revient deux secondes plus tard
+en nouvelle version, avec les mêmes options. C'est la seule connexion de l'appli. Elle se coupe dans les Réglages
+(*Mises à jour automatiques*), où *Vérifier maintenant* force une vérification. Journal : `%APPDATA%\LesGarsDuBureau\update.log`.
+
+Pour publier une version : monter `<Version>` dans `LesGarsDuBureau.csproj`, publier le setup (ci-dessous) et
+créer une release `vX.Y.Z` avec le fichier `LesGarsDuBureau-Setup.exe`.
 
 ## Compiler
 
@@ -108,11 +130,15 @@ Options :
 | `--icons fichier.txt` | liste les icônes du bureau détectées |
 | `--restore-dump fichier.txt` | remet les icônes aux places d'un fichier `--icons` (outil de test) |
 | `--setup` | ouvre l'assistant d'installation |
+| `--update` | installe sans fenêtre (utilisé par la mise à jour automatique), puis relance l'équipe |
 | `--uninstall` (`--quiet`) | désinstalle (icônes remises en place, raccourcis, démarrage auto, données) |
 | `--setup-snap dossier` | une image de chaque étape de l'assistant (rien n'est installé) |
 | `--make-icon fichier.ico` | génère l'icône de l'exécutable (`assets/app.ico`) |
 
 ## Clic droit et bureau du chef de chantier
+
+<details>
+<summary>Détail des missions, de l'équipe et des réglages (spoilers)</summary>
 
 Le clic droit (sur la caisse à outils de la zone de notification ou sur un ouvrier) est court :
 **Missions du chantier…** · Personnaliser l'équipe… · Réglages… · Rapport de chantier… · Masquer l'équipe · Quitter.
@@ -145,6 +171,8 @@ bagarre ni de télescopique. En plus, une
 à sa place, quoi qu'il se soit passé. Si « Organiser automatiquement les icônes » est activé sur le bureau, ils ne
 déplacent pas les icônes du tout (et ne se battent pas).
 
+</details>
+
 ## Consommation (batterie)
 
 - **Bureau recouvert** (fenêtre agrandie ou plein écran par-dessus) : l'équipe s'endort. Plus aucun calcul ni dessin,
@@ -172,6 +200,7 @@ déménagées), `layout.txt` (photo de la disposition), `stats.ini` (rapport de 
 | `src/Stats.cs` | compteurs du rapport de chantier |
 | `src/Chef.cs` | le bureau du chef de chantier (missions, équipe, réglages, rapport) et ses contrôles dessinés |
 | `src/Setup.cs` | assistant d'installation (même exécutable), raccourcis, démarrage auto, désinstallation |
+| `src/Updater.cs` | mises à jour automatiques depuis les releases GitHub |
 | `src/Brand.cs` | nom de l'appli, dossier de données, reprise des données de l'ancien nom |
 | `src/Looks.cs` | personnalisation des ouvriers (couleurs, accessoires, caractère), sauvée dans `team.ini` |
 | `src/Wear.cs` | usure : dessin des dégâts, fenêtres des dégâts, apparition au fil du temps |

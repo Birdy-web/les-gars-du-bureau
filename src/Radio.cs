@@ -9,44 +9,59 @@ namespace Ouvrier;
 /// </summary>
 static class AudioMeter
 {
-    static IAudioMeterInformation meter;
+    /// <summary>Un vumètre par sortie active (haut-parleurs, casque, écran…) : la musique ne passe pas toujours par celle par défaut.</summary>
+    static readonly List<IAudioMeterInformation> meters = new();
     static float retryT;
 
-    /// <summary>Niveau crête actuel (0..1), 0 s'il n'y a pas de sortie audio.</summary>
+    /// <summary>Niveau crête actuel (0..1, le plus fort de toutes les sorties), 0 s'il n'y a pas de sortie audio.</summary>
     public static float Peak(float dt)
     {
         retryT -= dt;
         // on rouvre de temps en temps pour suivre un changement de sortie (casque branché…)
-        if (retryT <= 0) { retryT = meter == null ? 5 : 10; Open(); }
-        if (meter == null) return 0;
-        try { return meter.GetPeakValue(out float p) == 0 ? Math.Clamp(p, 0, 1) : 0; }
+        if (retryT <= 0) { retryT = meters.Count == 0 ? 5 : 10; Open(); }
+        float max = 0;
+        try
+        {
+            foreach (var m in meters)
+                if (m.GetPeakValue(out float p) == 0) max = MathF.Max(max, p);
+        }
         catch { Close(); return 0; }
+        return Math.Clamp(max, 0, 1);
     }
 
     static void Open()
     {
         Close();
         object en = null;
-        IMMDevice dev = null;
+        IMMDeviceCollection col = null;
         try
         {
             en = new MMDeviceEnumeratorCom();
-            if (((IMMDeviceEnumerator)en).GetDefaultAudioEndpoint(0 /* eRender */, 1 /* eMultimedia */, out dev) != 0 || dev == null) return;
-            var iid = typeof(IAudioMeterInformation).GUID;
-            if (dev.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero, out var o) == 0) meter = o as IAudioMeterInformation;
+            if (((IMMDeviceEnumerator)en).EnumAudioEndpoints(0 /* eRender */, 1 /* DEVICE_STATE_ACTIVE */, out col) != 0 || col == null) return;
+            col.GetCount(out int n);
+            for (int i = 0; i < n && i < 8; i++)
+            {
+                if (col.Item(i, out var dev) != 0 || dev == null) continue;
+                try
+                {
+                    var iid = typeof(IAudioMeterInformation).GUID;
+                    if (dev.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero, out var o) == 0 && o is IAudioMeterInformation m) meters.Add(m);
+                }
+                finally { Marshal.ReleaseComObject(dev); }
+            }
         }
-        catch { meter = null; }
+        catch { Close(); }
         finally
         {
-            if (dev != null) Marshal.ReleaseComObject(dev);
+            if (col != null) Marshal.ReleaseComObject(col);
             if (en != null) Marshal.ReleaseComObject(en);
         }
     }
 
     public static void Close()
     {
-        if (meter != null) try { Marshal.ReleaseComObject(meter); } catch { }
-        meter = null;
+        foreach (var m in meters) try { Marshal.ReleaseComObject(m); } catch { }
+        meters.Clear();
         retryT = 0;
     }
 
@@ -55,8 +70,15 @@ static class AudioMeter
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
         [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out int n);
+        [PreserveSig] int Item(int i, out IMMDevice device);
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -100,7 +122,7 @@ class MusicEar
             peak = 0.18f + (k < 0.12f ? 0.6f : 0.1f * MathF.Sin(fakeT * 13));
         }
         Level = peak;
-        if (peak > 0.015f) { on += dt; off = 0; }
+        if (peak > 0.01f) { on += dt; off = 0; }
         else { off += dt; if (off > 1.5f) on = 0; }
         bool was = Playing;
         if (!Playing && on > 2.5f) Playing = true;
@@ -294,7 +316,8 @@ partial class Worker
                     w.Say(w.App.Ear.Playing ? "Oh, y'a déjà du son !" : "Et voilà. Mets-nous un peu de musique !", 2.6f);
                 }),
                 new ThumbsStep(1.2f),
-                new IdleStep(0.5f));
+                new IdleStep(0.5f),
+                new ActionStep(w => { if (w.App.Ear.Playing && w.App.Radio != null) w.PlanDance(); }));
     }
 
     /// <summary>Il va danser à côté de la radio tant que la musique passe (pas trop longtemps : il y a du boulot).</summary>

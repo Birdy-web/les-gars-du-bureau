@@ -29,7 +29,7 @@ et **Momo** (casquette rouge, moustache, salopette ardoise, caisse bleue). Ils :
   parfois l'une tombe : il s'arrête, râle, et revient la ramasser. Arrivé dans un coin dégagé, il bascule la brouette
   et les icônes glissent chacune jusqu'à une case libre, sans jamais se superposer. À deux, l'un charge et l'autre conduit ;
 - **la radio de chantier** : ils posent une radio sur la barre des tâches. Quand de la musique sort des haut-parleurs,
-  ils viennent danser à côté, et les icônes proches sautillent en rythme (puis reviennent exactement à leur place).
+  ils viennent danser à côté (s'il n'y a pas encore de radio, le premier libre va la chercher), et les icônes proches sautillent en rythme (puis reviennent exactement à leur place).
   Seul le niveau du son de sortie est lu (comme le vumètre du mélangeur de volume) : rien n'est enregistré ;
 - **la benne à gravats** : posée dans une case libre près de la corbeille, elle se remplit avec elle (gravats, planches,
   vieux sacs) et affiche « BENNE PLEINE » quand ça déborde ; les gars y descendent un sac de gravats après avoir nettoyé
@@ -198,7 +198,7 @@ déplacent pas les icônes du tout (et ne se battent pas).
 - **64 images/s sur secteur, 30 sur batterie.**
 - Dessin sans les réglages « haute qualité » de GDI+ : deux fois moins cher, sans différence visible.
 - Lecture des icônes toutes les 1,5 s (4 s quand rien n'est visible), rapport de chantier enregistré toutes les 2 min.
-- **Radio** : le niveau du son n'est lu qu'une fois la radio posée, et seulement quand l'équipe est visible.
+- **Radio** : le niveau du son de sortie n'est lu que si la radio est activée dans les Réglages, et seulement quand l'équipe est visible.
 
 Fichiers dans `%APPDATA%\LesGarsDuBureau\` : `settings.ini` (réglages), `moved.txt` (positions d'origine des icônes
 déménagées), `layout.txt` (photo de la disposition), `stats.ini` (rapport de chantier), `team.ini` (tenues, noms et caractères), `crash.log` (erreurs éventuelles).

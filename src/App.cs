@@ -679,12 +679,32 @@ class App : IDisposable
     void TickRadio(float dt, float real)
     {
         foreach (var w in Crew) if (w.Activity == "radio" && !cfg.Radio) w.Interrupt();
-        if (Radio == null) return;
+        if (!cfg.Radio) return;
         bool was = Ear.Playing;
         Ear.Tick(dt, Ear.Fake > 0 ? 0 : AudioMeter.Peak(real));
         if (Ear.Playing != was) Trace(Ear.Playing ? "radio: musique !" : "radio: plus de musique");
+        bool started = Ear.Playing && !was;
+        if (Radio == null)
+        {
+            // de la musique et pas encore de radio : le premier libre va la poser (puis danse)
+            if (Ear.Playing && !Crew.Any(w => w.Activity == "radio")
+                && Crew.Where(w => w.Available && !w.Busy && !w.Leaving).OrderBy(w => w.Activity is "idle" or "wander" ? 0 : 1).FirstOrDefault() is Worker p)
+            {
+                p.Interrupt();
+                p.PlanRadio();
+            }
+            return;
+        }
         Radio.Tick(dt, Ear, Crew.Any(w => w.Dancing));
         danceT -= dt;
+        if (started)
+        {
+            // la musique démarre : ceux qui sont libres y vont tout de suite
+            danceT = 5f;
+            foreach (var w in Crew)
+                if (w.Available && !w.Busy && !w.Leaving && !w.Dancing && w.SinceDance > 20 && w.Activity != "radio") { w.Interrupt(); w.PlanDance(); }
+            return;
+        }
         if (!Ear.Playing || danceT > 0) return;
         danceT = Test != null ? 2f : 5f;
         foreach (var w in Crew)
@@ -813,6 +833,9 @@ class App : IDisposable
                     RecycleBin.FakeItems = 30; testStage = 30; testT = 0;
                     break;
                 case "brouette-seul": BarrowJob.ForceFall = true; Worker.BarrowNow(solo: true); break;
+                case "musique": // 25 s de musique simulée, sans radio posée : l'un d'eux va la poser, puis ils dansent
+                    RemoveRadio(); Ear.Fake = 25f; foreach (var w in Crew) w.SinceDance = 99;
+                    break;
                 case "radio": // pose la radio, puis 22 s de musique simulée (aucun son n'est lu) : ils dansent, les icônes sautillent
                     if (!cfg.Radio) { Worker.Say("La radio est coupée (Réglages).", 2.4f); break; }
                     RemoveRadio();

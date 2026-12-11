@@ -31,6 +31,11 @@ et **Momo** (casquette rouge, moustache, salopette ardoise, caisse bleue). Ils :
 - **la radio de chantier** : ils posent une radio sur la barre des tâches. Quand de la musique sort des haut-parleurs,
   ils viennent danser à côté, et les icônes proches sautillent en rythme (puis reviennent exactement à leur place).
   Seul le niveau du son de sortie est lu (comme le vumètre du mélangeur de volume) : rien n'est enregistré ;
+- **la benne à gravats** : posée dans une case libre près de la corbeille, elle se remplit avec elle (gravats, planches,
+  vieux sacs) et affiche « BENNE PLEINE » quand ça déborde ; les gars y descendent un sac de gravats après avoir nettoyé
+  une poussière, une toile ou rebouché une fissure, et râlent quand elle est pleine. Quand tu vides la corbeille, un
+  camion porte-benne arrive en marche arrière, charge la benne pleine et revient en poser une vide. La corbeille est
+  seulement lue (nombre d'éléments, taille) : aucun fichier n'est touché ;
 - pause clope, pause café, **pause déj** (sandwich, vers midi), **sieste** adossé à la caisse, étirements ;
 - **hamac** : tendu entre deux icônes de la même rangée (nœuds, toile rayée qui se balance, les icônes plient
   sous le poids), sieste dedans, puis on le décroche. Parfois le nœud lâche. S'il n'y a pas deux icônes bien
@@ -127,6 +132,7 @@ Options :
 | `--test=fight\|chat\|team\|crew` | bagarre, discussion, pause d'équipe, départ puis retour de Momo |
 | `--test=push\|kick\|tele\|drop` | poussée au balai, coup de pied, télescopique, icône lâchée quand on l'attrape (puis coup de pied) |
 | `--test=brouette\|brouette-seul` | la brouette (à deux si Momo est là, ou seul) ; en test, une icône tombe forcément en route |
+| `--test=benne` / `--test=camion` | une poussière nettoyée puis le sac à la benne / la corbeille « vidée » pour de faux : le camion échange la benne (aucun fichier touché) |
 | `--test=radio` | pose la radio puis simule 22 s de musique (aucun son n'est lu) : ils dansent, les icônes proches sautillent |
 | `--quit` | demande à l'ouvrier déjà lancé de quitter proprement |
 | `--test=dust\|web\|crack\|leak\|stain` | crée ce dégât et le fait réparer |
@@ -155,14 +161,14 @@ Chacun ouvre le **bureau du chef de chantier**, une seule fenêtre à quatre ong
 = onglet Missions) :
 
 - **Missions** : choisir qui s'y colle (n'importe qui, Gégé ou Momo), puis donner un ordre. Travaux : réparer une
-  icône, réparer un dégât, coup de balai, déménager une icône, pousser au balai, télescopique, brouette, changer d'écran.
+  icône, réparer un dégât, coup de balai, déménager une icône, pousser au balai, télescopique, brouette, sac à la benne, changer d'écran.
   Pauses : clope, pause générale, causette, sieste, hamac. Pour rire : bagarre, nouvelle app (test), radio de chantier,
   provoquer un dégât (poussière, toile, fissure, fuite, tache). Ce qui est impossible sur le moment est grisé, avec la raison.
 - **L'équipe** : Gégé seul ou avec Momo ; pour chacun, nom, couleurs (casquette, t-shirt, salopette, bottes, caisse,
   peau, cheveux), moustache, lunettes, et **caractère** (équilibré, bosseur, flemmard, bagarreur, bavard) qui change
   vraiment ce qu'il a envie de faire. Tenue au hasard, tenue d'origine. Aperçu en grand (clic = autre pose). Tout
   s'applique tout de suite sur le bureau.
-- **Réglages** : taille, bulles, premier plan, discrétion en plein écran, radio de chantier ; icônes déplaçables ou fixes, bagarres,
+- **Réglages** : taille, bulles, premier plan, discrétion en plein écran, radio de chantier, benne à gravats ; icônes déplaçables ou fixes, bagarres,
   télescopique spontané, remettre les icônes à leur place, photo de la disposition ; usure ; lancement avec Windows.
 - **Rapport** : le rapport de chantier d'aujourd'hui ou depuis le début, par ouvrier.
 
@@ -210,6 +216,8 @@ déménagées), `layout.txt` (photo de la disposition), `stats.ini` (rapport de 
 | `src/ArtTele.cs` | dessin du télescopique et de son conducteur |
 | `src/Barrow.cs` | la brouette : choix du coin encombré et du coin dégagé, chargement (seul ou à deux), trajet, chute, vidage |
 | `src/ArtBarrow.cs` | dessin de la brouette, de la radio, et des poses « pousse » et « danse » |
+| `src/Benne.cs` | benne à gravats : lecture de la corbeille (`SHQueryRecycleBin`), place près d'elle, sacs de gravats, camion porte-benne |
+| `src/ArtBenne.cs` | dessin de la benne, du camion porte-benne et du sac de gravats |
 | `src/Radio.cs` | radio de chantier : niveau du son de sortie (`IAudioMeterInformation`), détection de la musique et du tempo, fenêtre de la radio, danse, icônes qui sautillent |
 | `src/Loose.cs` | icônes lâchées ou shootées qui volent, rebondissent et se posent dans la case libre la plus proche |
 | `src/Stats.cs` | compteurs du rapport de chantier |

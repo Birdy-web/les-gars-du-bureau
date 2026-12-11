@@ -19,6 +19,7 @@ class Settings
     public bool Tele = true;        // ils vont parfois chercher le télescopique d'eux-mêmes
     public bool AutoUpdate = true;  // installe tout seul les nouvelles versions publiées sur GitHub
     public bool Radio = true;       // radio de chantier : ils dansent quand de la musique sort des haut-parleurs
+    public bool Benne = true;       // benne à gravats à côté de la corbeille, vidée par un camion quand on vide la corbeille
 
     static string FilePath => Brand.DataFile("settings.ini");
 
@@ -43,6 +44,7 @@ class Settings
                 if (kv[0] == "tele") s.Tele = kv[1] == "1";
                 if (kv[0] == "autoupdate") s.AutoUpdate = kv[1] == "1";
                 if (kv[0] == "radio") s.Radio = kv[1] == "1";
+                if (kv[0] == "benne") s.Benne = kv[1] == "1";
             }
         }
         catch { }
@@ -56,7 +58,7 @@ class Settings
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             File.WriteAllText(FilePath,
                 $"size={Size.ToString(System.Globalization.CultureInfo.InvariantCulture)}\nontop={(OnTop ? 1 : 0)}\nwear={Wear}\nfixed={(Fixed ? 1 : 0)}\n" +
-                $"crew={Crew}\nfights={(Fights ? 1 : 0)}\ntalk={(Talk ? 1 : 0)}\ndiscreet={(Discreet ? 1 : 0)}\ntele={(Tele ? 1 : 0)}\nautoupdate={(AutoUpdate ? 1 : 0)}\nradio={(Radio ? 1 : 0)}\n");
+                $"crew={Crew}\nfights={(Fights ? 1 : 0)}\ntalk={(Talk ? 1 : 0)}\ndiscreet={(Discreet ? 1 : 0)}\ntele={(Tele ? 1 : 0)}\nautoupdate={(AutoUpdate ? 1 : 0)}\nradio={(Radio ? 1 : 0)}\nbenne={(Benne ? 1 : 0)}\n");
         }
         catch { }
     }
@@ -88,6 +90,8 @@ class App : IDisposable
     public IconGrid Grid { get; private set; }
     /// <summary>La radio de chantier, une fois posée (null sinon).</summary>
     public RadioBox Radio { get; private set; }
+    /// <summary>La benne à gravats à côté de la corbeille (null si pas de corbeille sur le bureau, ou coupée).</summary>
+    public BenneBox Benne { get; private set; }
     /// <summary>Y'a de la musique ? (d'après le seul niveau du son de sortie)</summary>
     public readonly MusicEar Ear = new();
     float danceT;
@@ -207,6 +211,7 @@ class App : IDisposable
     public bool IconBusy(string name, Worker except = null)
     {
         if (name == null) return false;
+        if (Benne != null && RecycleBin.Is(name)) return true; // la corbeille ne bouge pas : sa benne est à côté
         if (IconMover.Live.Any(h => h.Name == name && (except == null || h.Owner != except))) return true;
         foreach (var w in Crew)
         {
@@ -319,7 +324,8 @@ class App : IDisposable
         Wear.Tick(dt);
         Prof.Stop("chantiers + usure (logique)", t0); t0 = Prof.Start();
         TickRadio(dt, real);
-        Prof.Stop("radio", t0);
+        Benne?.Tick(dt);
+        Prof.Stop("radio + benne", t0);
 
         foreach (var w in Crew) if (!covered.Contains(w.Win.Handle)) RenderWorker(w);
         t0 = Prof.Start();
@@ -327,6 +333,7 @@ class App : IDisposable
         Prof.Stop("dessin chantiers", t0); t0 = Prof.Start();
         foreach (var d in Wear.List) if (!covered.Contains(d.Handle)) d.Render();
         if (Radio != null && !Radio.Still && !covered.Contains(Radio.Handle)) Radio.Render();
+        if (Benne != null && !Benne.Still && !covered.Contains(Benne.Handle)) Benne.Render();
         Prof.Stop("dessin dégâts + radio", t0);
 
         for (int i = Sites.Count - 1; i >= 0; i--)
@@ -376,7 +383,8 @@ class App : IDisposable
             foreach (var s in Sites) if (Hid(Rect(s.Handle))) covered.Add(s.Handle);
             foreach (var d in Wear.List) if (Hid(Rect(d.Handle))) covered.Add(d.Handle);
             if (Radio != null && Hid(Rect(Radio.Handle))) covered.Add(Radio.Handle);
-            asleep = Crew.Count > 0 && covered.Count == Crew.Count + Sites.Count + Wear.List.Count + (Radio != null ? 1 : 0);
+            if (Benne != null && Hid(Rect(Benne.Handle))) covered.Add(Benne.Handle);
+            asleep = Crew.Count > 0 && covered.Count == Crew.Count + Sites.Count + Wear.List.Count + (Radio != null ? 1 : 0) + (Benne != null ? 1 : 0);
         }
         if (asleep) Radio?.StopHops();
         if (asleep == was) return;
@@ -435,6 +443,7 @@ class App : IDisposable
             foreach (var d in Wear.List) Native.SetWindowPos(d.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, f);
             foreach (var s in Sites) Native.SetWindowPos(s.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, f);
             if (Radio != null) Native.SetWindowPos(Radio.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, f);
+            if (Benne != null) Native.SetWindowPos(Benne.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, f);
             foreach (var w in Crew) Native.SetWindowPos(w.Win.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, f);
         }
         else
@@ -444,10 +453,12 @@ class App : IDisposable
                 foreach (var w in Crew) Native.SetWindowPos(w.Win.Handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, f);
                 foreach (var s in Sites) Native.SetWindowPos(s.Handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, f);
                 if (Radio != null) Native.SetWindowPos(Radio.Handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, f);
+                if (Benne != null) Native.SetWindowPos(Benne.Handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, f);
                 foreach (var d in Wear.List) Native.SetWindowPos(d.Handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, f);
             }
             foreach (var w in Crew) Native.SetWindowPos(w.Win.Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, f);
             if (Radio != null) Native.SetWindowPos(Radio.Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, f);
+            if (Benne != null) Native.SetWindowPos(Benne.Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, f);
             foreach (var s in Sites) Native.SetWindowPos(s.Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, f);
             foreach (var d in Wear.List) Native.SetWindowPos(d.Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, f);
         }
@@ -469,6 +480,7 @@ class App : IDisposable
         foreach (var w in Crew) { if (show) w.Win.Show(); else w.Win.Hide(); }
         foreach (var s in Sites) { if (show) s.Show(); else s.Hide(); }
         if (Radio != null) { if (show) Radio.Show(); else { Radio.StopHops(); Radio.Hide(); } }
+        if (Benne != null) { if (show) Benne.Show(); else Benne.Hide(); }
         Wear.SetVisible(show);
         if (show) { zT = 99; lastT = clock.Elapsed.TotalSeconds; }
     }
@@ -495,6 +507,7 @@ class App : IDisposable
         Icons = list;
         byName = dict;
         Grid = IconGrid.Build(list);
+        UpdateBenne();
         if (reset) { known = new HashSet<string>(dict.Keys); missing.Clear(); lastLv = lv; return; }
 
         var fresh = dict.Keys.Where(k => !known.Contains(k)).ToList();
@@ -552,6 +565,82 @@ class App : IDisposable
     }
 
     public void ZOrderSoon() => zT = 99;
+
+    // ------------------------------------------------------------------ benne à gravats
+    /// <summary>
+    /// Place (ou déplace) la benne dans une case libre à côté de la corbeille ; la retire s'il n'y a plus de corbeille
+    /// sur le bureau, pas de case libre, ou si elle est coupée dans les Réglages. La case est réservée dans la grille.
+    /// </summary>
+    void UpdateBenne()
+    {
+        if (headless) return;
+        var bin = cfg.Benne && Grid != null ? Icons.FirstOrDefault(i => RecycleBin.Is(i.Name)) : null;
+        PointF? cell = null;
+        if (bin != null)
+        {
+            var c = Worker.Center(bin.Glyph);
+            var scr = Screen.FromPoint(Point.Round(c)).DeviceName;
+            // la case déjà prise par la benne reste la bonne tant que la corbeille n'a pas bougé
+            if (Benne != null && Near(Grid.Snap(c), Benne.Cell) && !Grid.Occupied(Benne.Cell, reserved: false)) cell = Benne.Cell;
+            else
+                // la case libre la plus proche (collée de préférence, sinon jusqu'à trois cases), sur la même rangée d'abord
+                foreach (var (di, dj) in BenneCells)
+                {
+                    var n = Grid.Cell(c, di, dj);
+                    if (Grid.Occupied(n) || !Grid.Fits(n, bin.Glyph.Width) || Screen.FromPoint(Point.Round(n)).DeviceName != scr) continue;
+                    cell = n; break;
+                }
+        }
+        if (cell is not PointF cc)
+        {
+            if (Benne != null && !Benne.TruckBusy) RemoveBenne();
+            return;
+        }
+        IconGrid.Reserved = cc;
+        float gh = bin.Glyph.Height;
+        var ground = new PointF(cc.X, cc.Y + gh / 2 + 24 * Scale);
+        if (Benne == null)
+        {
+            Benne = new BenneBox(this, cc, ground);
+            if (!Hidden) Benne.Show();
+            zT = 99;
+            Trace($"benne posée en ({ground.X:0},{ground.Y:0}) à côté de « {bin.Name} »");
+        }
+        else if (Benne.Cell != cc) Benne.MoveTo(cc, ground);
+    }
+
+    static readonly (int, int)[] BenneCells =
+        (from di in Enumerable.Range(-3, 7) from dj in Enumerable.Range(-2, 5)
+         where di != 0 || dj != 0
+         orderby Math.Abs(di) + Math.Abs(dj), Math.Abs(dj), -di
+         select (di, dj)).ToArray();
+
+    /// <summary>La case <paramref name="b"/> est assez près de la corbeille (en <paramref name="a"/>) pour garder la benne.</summary>
+    bool Near(PointF a, PointF b) =>
+        Grid != null && (a.X != b.X || a.Y != b.Y) && MathF.Abs(a.X - b.X) <= Grid.CX * 3 + 2 && MathF.Abs(a.Y - b.Y) <= Grid.CY * 2 + 2;
+
+    void RemoveBenne()
+    {
+        if (Benne == null) return;
+        foreach (var w in Crew) if (w.Activity == "benne") w.Interrupt();
+        Benne.Hide();
+        Benne.Dispose();
+        Benne = null;
+        IconGrid.Reserved = null;
+    }
+
+    public void SetBenne(bool on)
+    {
+        cfg.Benne = on; cfg.Save();
+        if (!on) RemoveBenne(); else UpdateBenne();
+    }
+
+    /// <summary>Le gars libre le plus proche de <paramref name="at"/> fait une remarque.</summary>
+    public void SayNear(PointF at, string[] lines)
+    {
+        var w = Crew.Where(c => c.Available && !c.Leaving).OrderBy(c => Worker.Dist(c.Pos, at)).FirstOrDefault();
+        w?.Say(lines[rnd.Next(lines.Length)], 2.4f);
+    }
 
     // ------------------------------------------------------------------ radio de chantier
     /// <summary>Pose la radio (sa propre fenêtre) ; faux si elle est déjà là ou coupée dans les Réglages.</summary>
@@ -648,6 +737,11 @@ class App : IDisposable
             if (testStage == 3 && testT > 24f) { testStage = 4; Trace($"momo now at {Crew[^1].Pos} act={Crew[^1].Activity}"); }
             return;
         }
+        if (testStage == 30)
+        {
+            if (testT > 3) { RecycleBin.FakeItems = 0; testStage = 31; Trace("camion test: corbeille « vidée »"); }
+            return;
+        }
         if (testStage == 20)
         {
             if (Radio != null) { testStage = 21; testT = 0; Ear.Fake = 22f; foreach (var w in Crew) w.SinceDance = 99; Trace("radio test: musique simulée 22 s"); }
@@ -707,6 +801,17 @@ class App : IDisposable
                 case "push": Worker.PushNow(); break;
                 case "tele": Worker.TeleNow(); break;
                 case "brouette": BarrowJob.ForceFall = true; Worker.BarrowNow(); break;
+                case "benne": // une poussière à nettoyer, puis le sac de gravats à la benne
+                {
+                    if (Benne == null) { Trace("benne test: pas de benne (corbeille absente ?)"); break; }
+                    var d = Wear.Spawn(WearKind.Dust);
+                    Worker.Interrupt(); Worker.PlanFix(d); Worker.PlanSack();
+                    break;
+                }
+                case "camion": // simule une corbeille vidée : le camion vient échanger la benne (aucun fichier touché)
+                    if (Benne == null) { Trace("camion test: pas de benne (corbeille absente ?)"); break; }
+                    RecycleBin.FakeItems = 30; testStage = 30; testT = 0;
+                    break;
                 case "brouette-seul": BarrowJob.ForceFall = true; Worker.BarrowNow(solo: true); break;
                 case "radio": // pose la radio, puis 22 s de musique simulée (aucun son n'est lu) : ils dansent, les icônes sautillent
                     if (!cfg.Radio) { Worker.Say("La radio est coupée (Réglages).", 2.4f); break; }
@@ -855,6 +960,7 @@ class App : IDisposable
         foreach (var s in Sites) s.Dispose();
         Wear.Dispose();
         Radio?.Dispose();
+        Benne?.Dispose();
         AudioMeter.Close();
         foreach (var w in Crew) w.Win.Dispose();
     }

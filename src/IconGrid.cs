@@ -36,8 +36,12 @@ class IconGrid
         return new PointF(s.X + di * CX, s.Y + dj * CY);
     }
 
-    /// <summary>Une icône (autre que <paramref name="except"/>) occupe déjà cette case.</summary>
-    public bool Occupied(PointF c, string except = null) =>
+    /// <summary>Case réservée (la benne à gravats y est posée) : aucune icône n'y atterrit.</summary>
+    public static PointF? Reserved;
+
+    /// <summary>Une icône (autre que <paramref name="except"/>) occupe déjà cette case, ou elle est réservée.</summary>
+    public bool Occupied(PointF c, string except = null, bool reserved = true) =>
+        reserved && Reserved is PointF r && MathF.Abs(r.X - c.X) < CX * 0.8f && MathF.Abs(r.Y - c.Y) < CY * 0.8f ||
         icons.Any(i => i.Name != except && MathF.Abs(i.C.X - c.X) < CX * 0.8f && MathF.Abs(i.C.Y - c.Y) < CY * 0.8f);
 
     /// <summary>Nombre d'icônes dans les cases voisines.</summary>

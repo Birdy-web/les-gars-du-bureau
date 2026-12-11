@@ -279,6 +279,7 @@ partial class ChefForm : Form
             ("Pousser au balai", "Une icône, d'une case", work, () => Who().PushNow(), FixedOff),
             ("Télescopique", "Une colonne d'un coup", work, () => Who().TeleNow(), FixedOff),
             ("Brouette", "Vide un coin encombré", work, () => Who().BarrowNow(), FixedOff),
+            ("Sac à la benne", "Les gravats à la benne", work, () => Who().SackNow(), () => !app.Cfg.Benne ? "Benne coupée (Réglages)" : app.Benne == null ? "Pas de corbeille sur le bureau" : null),
             ("Changer d'écran", "Direction l'autre écran", work, () => Who().TravelNow(), () => Screen.AllScreens.Length < 2 ? "Un seul écran branché" : null),
         });
         Grid("Pauses", new (string, string, Color, Action, Func<string>)[]
@@ -430,6 +431,8 @@ partial class ChefForm : Form
         Row(p, ref y, "Discrets", "Ils se cachent pendant les jeux et les vidéos en plein écran.", discreet);
         var radio = NewSwitch(c.Radio, on => { app.SetRadio(on); RefreshAll(); });
         Row(p, ref y, "Radio de chantier", "Ils dansent quand ta musique passe (seul le niveau du son est lu).", radio);
+        var benne = NewSwitch(c.Benne, on => { app.SetBenne(on); RefreshAll(); });
+        Row(p, ref y, "Benne à gravats", "À côté de la corbeille ; un camion l'échange quand tu la vides.", benne);
 
         Section(p, "Les icônes", ref y);
         var mode = NewSegments(new[] { "Ils les déplacent", "Icônes fixes" }, c.Fixed ? 1 : 0, D(270), i => { app.SetFixed(i == 1); RefreshAll(); });

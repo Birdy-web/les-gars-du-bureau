@@ -22,10 +22,8 @@ static partial class Art
         float oy = -MathF.Abs(MathF.Sin(p)) * 1.2f;
         for (int i = 0; i < 2; i++)
         {
-            float ph = p + i * MathF.PI;
             float hipX = i == 0 ? -5f : 5f;
-            float fx = hipX - 2 + MathF.Sin(ph) * 5f;
-            float lift = MathF.Max(0, -MathF.Cos(ph)) * 3f;
+            float fx = hipX - 2 + GaitFoot(p + i * MathF.PI, 0.8f, out float lift) * 0.8f;
             Leg(g, Pt(hipX, -18 + oy), fx, -lift);
         }
         // le haut du corps se penche vers l'avant autour des hanches

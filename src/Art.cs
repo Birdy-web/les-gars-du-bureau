@@ -26,6 +26,8 @@ class CharState
     public float DancePhase;    // pose Dance : 0..1 entre deux temps
     public float DanceBeat;     // pose Dance : 1 sur le temps, retombe à 0
     public int DanceStyle;      // pose Dance : 0 bras en l'air, 1 twist
+    public float WalkSpeed = 1; // pose Walk : allure (1 = pas normal), pour l'amplitude des pas et l'inclinaison
+    public bool Sack;           // il porte un sac de gravats sur l'épaule
     public bool EyesClosed, Wink, Blink, MouthO, ArmsUp, Scared, Dizzy;
 }
 
@@ -140,6 +142,25 @@ static partial class Art
     static PointF Lerp(PointF a, PointF b, float t) => new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
     static float Deg(PointF from, PointF to) => MathF.Atan2(to.Y - from.Y, to.X - from.X) * 180f / MathF.PI;
     public static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+    /// <summary>
+    /// Pas de marche : position du pied (par rapport à la hanche) pour la phase <paramref name="ph"/>.
+    /// Première moitié du cycle : le pied est posé et recule sous le corps à vitesse constante (il ne glisse pas) ;
+    /// seconde moitié : il se lève et revient devant.
+    /// </summary>
+    static float GaitFoot(float ph, float speed, out float lift)
+    {
+        float u = ph / (2 * MathF.PI);
+        u -= MathF.Floor(u);
+        float a = 7f * Math.Clamp(0.55f + 0.45f * speed, 0.6f, 1.15f);
+        if (u < 0.5f) { lift = 0; return a - 4 * a * u; }
+        float s = (u - 0.5f) * 2;
+        lift = MathF.Sin(s * MathF.PI) * (2.6f + 1.4f * Math.Clamp(speed, 0, 1.2f));
+        return -a + 2 * a * Ease(s);
+    }
+
+    /// <summary>Le corps monte quand une jambe passe sous lui, et redescend quand les deux pieds touchent le sol.</summary>
+    public static float WalkBob(CharState st) => -MathF.Abs(MathF.Sin(st.WalkPhase)) * (0.9f + 0.9f * Math.Clamp(st.WalkSpeed, 0, 1.2f));
 
     public static GraphicsPath RoundRect(float x, float y, float w, float h, float r)
     {
@@ -517,26 +538,36 @@ static partial class Art
             case Pose.Walk:
             {
                 float p = st.WalkPhase;
-                float oy = -MathF.Abs(MathF.Sin(p)) * 1.6f;
+                float sp = Math.Clamp(st.WalkSpeed, 0.2f, 1.8f);
+                float oy = WalkBob(st);
+                float swing = MathF.Cos(p);              // ≈ position du pied arrière : bras opposés aux jambes
+                // il se penche un peu en avant quand il marche vite (pas quand il porte une icône à bout de bras)
+                var lean = g.Save();
+                if (!st.ArmsUp) g.RotateTransform(Math.Clamp(sp, 0, 1.4f) * 3.2f);
                 if (st.ArmsUp) Arm(g, BS(oy), Pt(-13f, CarryHandsY + oy), 2.5f);
+                else if (st.Sack)
+                {
+                    // le sac de gravats sur l'épaule arrière, tenu par le bras arrière (la caisse reste au chantier)
+                    At(g, Pt(-17, -58 + oy), -24, 1, () => { g.ScaleTransform(1.5f, 1.5f); DrawSackShape(g); });
+                    Arm(g, BS(oy), Pt(-11f, -51f + oy), -3);
+                }
                 else
                 {
-                    var bh = Pt(-13.5f + MathF.Sin(p) * 1.2f, -27f + oy);
-                    At(g, Pt(bh.X, bh.Y - 1), MathF.Sin(p) * 6f, 1, () => Toolbox(g, 0, 0, 22, 12));
+                    var bh = Pt(-13.5f - swing * 1.4f * sp, -27f + oy);
+                    At(g, Pt(bh.X, bh.Y - 1), -swing * 6f * sp, 1, () => Toolbox(g, 0, 0, 22, 12));
                     Arm(g, BS(oy), bh, -2);
                 }
                 for (int i = 0; i < 2; i++)
                 {
-                    float ph = p + i * MathF.PI;
                     float hipX = i == 0 ? -5f : 5f;
-                    float fx = hipX + MathF.Sin(ph) * 5.5f;
-                    float lift = MathF.Max(0, -MathF.Cos(ph)) * 3.2f;
+                    float fx = hipX + GaitFoot(p + i * MathF.PI, sp, out float lift);
                     Leg(g, Pt(hipX, -18 + oy), fx, -lift);
                 }
                 Torso(g, oy);
                 if (st.ArmsUp) Arm(g, FS(oy), Pt(16f, CarryHandsY + oy), -2.5f);
-                Head(g, oy, st, false);
-                if (!st.ArmsUp) Arm(g, FS(oy), Pt(10.5f + MathF.Sin(p + MathF.PI) * 4.5f, -28f + oy), 2);
+                Head(g, oy + MathF.Sin(p * 2 - 0.6f) * 0.25f * sp, st, false);
+                if (!st.ArmsUp) Arm(g, FS(oy), Pt(10.5f + swing * 4.5f * sp, -28f + oy), 2);
+                g.Restore(lean);
                 break;
             }
             case Pose.Hammer:

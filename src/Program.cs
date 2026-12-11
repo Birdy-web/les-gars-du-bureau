@@ -182,7 +182,7 @@ static class Program
         };
         var damages = new[] { WearKind.Dust, WearKind.Web, WearKind.Crack, WearKind.Leak, WearKind.Stain };
         int cw = (int)(100 * sc), ch = (int)(110 * sc);
-        int cols = 5, rows = (poses.Count + 1 + damages.Length + cols - 1) / cols + 3; // + une rangée pour le hamac, une pour le télescopique, une pour la brouette et la radio
+        int cols = 5, rows = (poses.Count + 1 + damages.Length + cols - 1) / cols + 5; // + hamac, télescopique, brouette et radio, benne et camion, cycle de marche
         using var bmp = new Bitmap(cw * cols, ch * rows, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -257,7 +257,7 @@ static class Program
         }
         // hamac (tendu, avec l'ouvrier dedans) et hamac qui pend
         {
-            float y = (rows - 3) * ch;
+            float y = (rows - 5) * ch;
             g.DrawString("Hamac", f, Brushes.White, 6, y + 4);
             var GA = new RectangleF(60, y + 90, 132, 132);
             var GB = new RectangleF(GA.Right + 104 * sc, GA.Y, 132, 132);
@@ -280,7 +280,7 @@ static class Program
         }
         // télescopique : à vide, chargé fourches levées, et dans l'autre sens
         {
-            float y = (rows - 2) * ch;
+            float y = (rows - 4) * ch;
             g.DrawString("Télescopique", f, Brushes.White, 6, y + 4);
             const float ts = 1.45f;
             var setups = new[] { (X: 380f, F: 1, Lift: 0f, Load: 0), (X: 870f, F: 1, Lift: 70f, Load: 3), (X: 1060f, F: -1, Lift: 16f, Load: 2) };
@@ -296,7 +296,7 @@ static class Program
         }
         // brouette : poussée avec trois icônes, à vide, basculée ; radio de chantier
         {
-            float y = (rows - 1) * ch;
+            float y = (rows - 3) * ch;
             g.DrawString("Brouette et radio", f, Brushes.White, 6, y + 4);
             const float bs = 2f;
             var setups = new[] { (X: 300f, F: 1, Tilt: 0f, Load: 3), (X: 500f, F: -1, Tilt: 0f, Load: 0), (X: 1150f, F: 1, Tilt: 38f, Load: 2) };
@@ -324,6 +324,39 @@ static class Program
                 Art.DrawRadio(g, 1.3f, 0.7f, 0.6f, true);
                 g.Restore(s);
                 for (int k = 0; k < 3; k++) Art.Note(g, 1360 + k * 34, y + ch - 190 - k * 22, 13, k * 10 - 10, Color.FromArgb(255, 214, 40));
+            }
+        }
+        // benne : vide, à moitié, pleine (panneau) ; camion porte-benne : arrivée, benne à mi-levée, chargée
+        {
+            float y = (rows - 2) * ch;
+            g.DrawString("Benne et camion", f, Brushes.White, 6, y + 4);
+            const float ks = 2f;
+            float gy = y + ch - 24;
+            var fills = new[] { (X: 110f, F: 0f), (X: 290f, F: 0.6f), (X: 480f, F: 1.1f) };
+            foreach (var (bx, fl) in fills)
+            {
+                var s = g.Save(); g.TranslateTransform(bx, gy); g.ScaleTransform(ks, ks);
+                Art.DrawSkip(g, fl, 5, fl >= 1); g.Restore(s);
+            }
+            var trucks = new[] { (X: 860f, L: 0f, Sk: true), (X: 1150f, L: 0.55f, Sk: true), (X: 1440f, L: 1f, Sk: true) };
+            foreach (var (tx, l, sk) in trucks)
+            {
+                var s = g.Save(); g.TranslateTransform(tx, gy); g.ScaleTransform(-ks * 0.85f, ks * 0.85f);
+                Art.DrawTruck(g, 0.3f, 0.4f, l, sk, 0.9f, 5, true); g.Restore(s);
+            }
+        }
+        // cycle de marche (8 images) et marche avec le sac de gravats
+        {
+            float y = (rows - 1) * ch;
+            g.DrawString("Marche (cycle) + sac", f, Brushes.White, 6, y + 4);
+            const float ws = 2.4f;
+            for (int k = 0; k < 9; k++)
+            {
+                var st = new CharState { Pose = Pose.Walk, WalkPhase = k * MathF.PI / 4, WalkSpeed = 1, Sack = k == 8 };
+                var s = g.Save(); g.TranslateTransform(80 + k * 160, y + ch - 24); g.ScaleTransform(ws, ws);
+                Art.DrawWorker(g, st); g.Restore(s);
+                using var pen = new Pen(Color.FromArgb(120, 255, 255, 255), 1);
+                g.DrawLine(pen, 40 + k * 160, y + ch - 24, 120 + k * 160, y + ch - 24);
             }
         }
         bmp.Save(path, ImageFormat.Png);

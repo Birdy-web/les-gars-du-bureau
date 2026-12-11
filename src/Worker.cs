@@ -108,7 +108,7 @@ partial class Worker
     {
         time += dt;
         St.Time = time;
-        SinceBreak += dt; SinceNap += dt; SinceChat += dt; SinceFight += dt; SinceTele += dt; SinceBarrow += dt; SinceDance += dt;
+        SinceBreak += dt; SinceNap += dt; SinceChat += dt; SinceFight += dt; SinceTele += dt; SinceBarrow += dt; SinceDance += dt; SinceBenne += dt;
         IconMover.Owner = this;
 
         blinkTimer -= dt;
@@ -182,6 +182,7 @@ partial class Worker
         ReleaseIcons();
         DropBarrow();
         TargetIcon = null;
+        St.Sack = false;
         teleJob = null;
         Tele = null;
         if (Offstage) { Offstage = false; Pos = ClampToScreens(Pos); }
@@ -219,16 +220,29 @@ partial class Worker
 
     public PointF ToWorld(PointF local) => new(Pos.X + local.X * S * Facing, Pos.Y + (local.Y + St.JumpY) * S);
 
+    /// <summary>Vitesse de marche actuelle (px/s) : il démarre, accélère, ralentit en arrivant et dans les demi-tours.</summary>
+    float walkV, lastWalkT = -9;
+    /// <summary>Son allure à lui (un peu différente pour chacun, plus lente chez le flemmard).</summary>
+    float Pace => (Look.Key == "Momo" ? 0.93f : 1f) * (Look.Mood == Mood.Flemmard ? 0.9f : Look.Mood == Mood.Bosseur ? 1.06f : 1f);
+
     public bool MoveToward(PointF t, float speed, float dt)
     {
         St.Pose = Pose.Walk;
         float dx = t.X - Pos.X, dy = t.Y - Pos.Y, d = MathF.Sqrt(dx * dx + dy * dy);
-        if (d < 1f) { Pos = t; return true; }
-        float step = MathF.Min(d, speed * S * dt);
+        float target = speed * S * Pace;
+        if (time - lastWalkT > 0.15f) walkV = target * 0.3f;         // il repart de l'arrêt
+        lastWalkT = time;
+        if (d < 1f) { Pos = t; St.WalkSpeed = walkV / (90 * S); return true; }
+        if (MathF.Abs(dx) > 2 * S && (dx > 0 ? 1 : -1) != Facing) walkV *= 0.45f; // demi-tour : il freine
+        walkV += (target - walkV) * MathF.Min(1, dt * 5f);
+        // les derniers pas sont plus courts (sans jamais s'arrêter avant d'arriver)
+        float v = MathF.Min(walkV, MathF.Max(target * 0.35f, d * 4.5f));
+        float step = MathF.Min(d, v * dt);
         Pos = new PointF(Pos.X + dx / d * step, Pos.Y + dy / d * step);
         walked += step / S;
         if (MathF.Abs(dx) > 0.5f) Facing = dx > 0 ? 1 : -1;
-        St.WalkPhase += step / (S * 5.2f);
+        St.WalkPhase += step / (S * 4.5f);
+        St.WalkSpeed = v / (90 * S);
         return step >= d - 0.01f;
     }
 
@@ -253,7 +267,7 @@ partial class Worker
     /// <summary>Centre de l'icône portée, pour des pieds en <paramref name="feet"/>.</summary>
     public PointF CarriedIconCenter(float iconH)
     {
-        float bob = St.Pose == Pose.Walk ? -MathF.Abs(MathF.Sin(St.WalkPhase)) * 1.6f : 0;
+        float bob = St.Pose == Pose.Walk ? Art.WalkBob(St) : 0;
         return new PointF(Pos.X, Pos.Y + (Art.CarryHandsY - 2 + bob) * S - iconH / 2);
     }
 
@@ -394,6 +408,7 @@ partial class Worker
             (move && SinceBarrow > 240 && App.Icons.Count >= 6 ? 3 * workK : 0, "barrow", () => { if (!PlanBarrow()) PlanWander(); }),
             (App.Cfg.Radio && App.Radio == null && !App.Crew.Any(c => c.Activity == "radio") ? 2 : 0, "radio", PlanRadio),
             (App.Radio != null && App.Ear.Playing && SinceDance > 90 ? 10 : 0, "dance", PlanDance),
+            (App.Benne is BenneBox bn && bn.Full && SinceBenne > 420 ? 5 : 0, "benne", () => { if (!PlanBenneLook()) PlanWander(); }),
             (5, "stretch", () => Enqueue(new StretchStep(2.2f), new IdleStep(0.4f))),
             (6, "idle", () => Enqueue(new IdleStep(Rf(1.5f, 4f)))),
             // en équipe

@@ -96,6 +96,8 @@ partial class Worker
         d.Claimed = false;
         if (currentDamage == d) currentDamage = null;
         if (ok) Stat("dégâts réparés");
+        // les gravats (poussière, toiles, plâtre) partent à la benne, s'il y en a une
+        if (ok && d.Kind is WearKind.Dust or WearKind.Web or WearKind.Crack && App.Test != "benne" && R.NextDouble() < 0.6) PlanSack();
         if (ok) Say(Pick(d.Kind switch { WearKind.Crack => CrackDone, WearKind.Leak or WearKind.Stain => MopDone, _ => CleanDone }), 2.2f);
     }
 

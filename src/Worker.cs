@@ -108,7 +108,7 @@ partial class Worker
     {
         time += dt;
         St.Time = time;
-        SinceBreak += dt; SinceNap += dt; SinceChat += dt; SinceFight += dt; SinceTele += dt; SinceBarrow += dt; SinceDance += dt; SinceBenne += dt;
+        SinceBreak += dt; SinceNap += dt; SinceChat += dt; SinceFight += dt; SinceTele += dt; SinceBarrow += dt; SinceDance += dt; SinceBenne += dt; SinceFoot += dt;
         IconMover.Owner = this;
 
         blinkTimer -= dt;
@@ -390,6 +390,7 @@ partial class Worker
                         && Screen.FromPoint(Point.Round(mate.Pos)).DeviceName == Screen.FromPoint(Point.Round(Pos)).DeviceName;
         bool joinBreak = mate != null && mate.OnBreak && SinceBreak > 15;
         bool fight = mateFree && App.Cfg.Fights && SinceFight > 150 && mate.SinceFight > 150 && Duel.Possible(this, mate);
+        bool foot = mateFree && move && SinceFoot > 420 && mate.SinceFoot > 420 && Foot.Possible(this, mate);
         var opts = new List<(double W, string Act, Action A)>
         {
             (dmg != null ? 20 + 45 * dmg.Urgency : 0, "fix", () => PlanFix(dmg)),
@@ -415,6 +416,7 @@ partial class Worker
             (joinBreak ? 14 * (Look.Mood == Mood.Bosseur ? 0.4 : 1) : 0, "break", () => PlanJoinBreak(mate)),
             (mateFree && SinceChat > 45 / chatK ? 6 * chatK : 0, "scene", () => new Chat(App, this, mate).Start()),
             (fight ? 3.5 * breakK * fightK : 0, "scene", () => new Duel(App, this, mate).Start()),
+            (foot ? 2.5 * breakK : 0, "scene", () => new Foot(App, this, mate).Start()),
             (night && R.NextDouble() < 0.5 ? 3 : 0, "idle", () => { Say(Pick(NightLines), 2.4f); Enqueue(new StretchStep(1.6f), new IdleStep(1f)); }),
             (friday ? 2 : 0, "idle", () => { Say(Pick(FridayLines), 2.4f); Enqueue(new IdleStep(Rf(1.5f, 3f))); }),
         };
@@ -1219,7 +1221,7 @@ class CarryCtx
 }
 
 /// <summary>Porter une icône au-dessus de sa tête (elle bouge vraiment sur le bureau).</summary>
-class CarryStep(CarryCtx ctx, CarryStep.Mode mode, PointF? dest, float dur) : Step
+class CarryStep(CarryCtx ctx, CarryStep.Mode mode, PointF? dest, float dur, float speed = 55) : Step
 {
     public enum Mode { Lift, Walk, Hold, Drop, Place }
     float t;
@@ -1270,7 +1272,7 @@ class CarryStep(CarryCtx ctx, CarryStep.Mode mode, PointF? dest, float dur) : St
             {
                 w.St.ArmsUp = true;
                 var target = wp ?? dest.Value;
-                bool arrived = w.MoveToward(target, 55, dt);
+                bool arrived = w.MoveToward(target, speed, dt);
                 if (arrived && wp != null) { wp = null; arrived = false; }
                 ctx.H.CenterAt(w.CarriedIconCenter(g.Height));
                 done = arrived;

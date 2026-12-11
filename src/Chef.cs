@@ -296,6 +296,8 @@ partial class ChefForm : Form
                 () => TwoOff() ?? (app.Cfg.Fixed ? "Désactivé : icônes fixes" : !app.Cfg.Fights ? "Bagarres coupées (Réglages)" : null)),
             ("Nouvelle app (test)", "Un chantier s'ouvre sur une icône", fun, () => app.SimulateInstall(), null),
             ("Radio de chantier", "Posée sur la barre des tâches", fun, () => Who().RadioNow(), () => !app.Cfg.Radio ? "Radio coupée (Réglages)" : null),
+            ("Match de foot", "Deux buts, un ballon-icône", fun, () => { if (app.HiddenByUser) app.SetHidden(false); app.FootNow(); },
+                () => TwoOff() ?? FixedOff()),
         });
 
         Text2(p, "Provoquer un dégât :", Left0, y + D(8), fBold, Ink);

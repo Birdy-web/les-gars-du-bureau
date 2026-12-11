@@ -1,4 +1,4 @@
-namespace Ouvrier;
+﻿namespace Ouvrier;
 
 /// <summary>
 /// Grille des cases du bureau : pas du ListView (LVM_GETITEMSPACING) calé sur la position des icônes existantes.
@@ -39,9 +39,13 @@ class IconGrid
     /// <summary>Case réservée (la benne à gravats y est posée) : aucune icône n'y atterrit.</summary>
     public static PointF? Reserved;
 
+    /// <summary>Cases interdites pour un moment (le terrain de foot pendant un match).</summary>
+    public static Func<PointF, bool> Blocked;
+
     /// <summary>Une icône (autre que <paramref name="except"/>) occupe déjà cette case, ou elle est réservée.</summary>
     public bool Occupied(PointF c, string except = null, bool reserved = true) =>
         reserved && Reserved is PointF r && MathF.Abs(r.X - c.X) < CX * 0.8f && MathF.Abs(r.Y - c.Y) < CY * 0.8f ||
+        reserved && Blocked != null && Blocked(c) ||
         icons.Any(i => i.Name != except && MathF.Abs(i.C.X - c.X) < CX * 0.8f && MathF.Abs(i.C.Y - c.Y) < CY * 0.8f);
 
     /// <summary>Nombre d'icônes dans les cases voisines.</summary>

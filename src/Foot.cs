@@ -117,7 +117,7 @@ class Foot : Scene
         var app = a.App;
         if (app.Cfg.Fixed) return "Les icônes sont fixées : pas de foot.";
         if (!IconMover.CanMove) return "Les icônes sont collées (organisation auto)…";
-        if (app.Scenes.Any(s => (s is Foot || s is Duel) && !s.Over)) return "On est déjà occupés !";
+        if (app.Scenes.Any(s => (s is Foot || s is Duel || s is Juggle) && !s.Over)) return "On est déjà occupés !";
         var wa = Screen.FromPoint(Point.Round(a.Pos)).WorkingArea;
         if (wa.Width < 760 * a.S || wa.Height < 460 * a.S) return "L'écran est trop petit pour un terrain.";
         int n = app.Icons.Count(i => !app.IconBusy(i.Name) && wa.Contains(Point.Round(Worker.Center(i.Glyph))));

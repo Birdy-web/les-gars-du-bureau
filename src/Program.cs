@@ -182,7 +182,7 @@ static class Program
         };
         var damages = new[] { WearKind.Dust, WearKind.Web, WearKind.Crack, WearKind.Leak, WearKind.Stain };
         int cw = (int)(100 * sc), ch = (int)(110 * sc);
-        int cols = 5, rows = (poses.Count + 1 + damages.Length + cols - 1) / cols + 6; // + rayon, hamac, télescopique, brouette et radio, benne et camion, cycle de marche
+        int cols = 5, rows = (poses.Count + 1 + damages.Length + cols - 1) / cols + 7; // + jongles, rayon, hamac, télescopique, brouette et radio, benne et camion, cycle de marche
         using var bmp = new Bitmap(cw * cols, ch * rows, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -254,6 +254,35 @@ static class Program
                 look.Ripples.Add(0.25f);
             }
             look.Paint(g, G, new PointF(x + cw / 2f, y + ch * 0.55f), sc);
+        }
+        // jongles : pied au repos, pied qui touche, coup de tête, puis le retourné acrobatique
+        {
+            float y = (rows - 7) * ch;
+            g.DrawString("Jongles", f, Brushes.White, 6, y + 4);
+            const float bs = 2.2f, ball = 40;
+            float gy = y + ch - 24;
+            var sts = new (CharState St, PointF? Ball)[]
+            {
+                (new CharState { Pose = Pose.Juggle, JuggleK = 0, LookX = -0.3f }, new PointF(Art.JuggleFoot.X, -150)),
+                (new CharState { Pose = Pose.Juggle, JuggleK = 1, LookX = -0.3f }, Art.JuggleFoot),
+                (new CharState { Pose = Pose.Juggle, JuggleK = 0, LookX = -0.3f, JumpY = -3 }, Art.JuggleHead),
+                (new CharState { Pose = Pose.Bicycle, Bicycle = 0.15f }, null),
+                (new CharState { Pose = Pose.Bicycle, Bicycle = 0.38f }, null),
+                (new CharState { Pose = Pose.Bicycle, Bicycle = Art.BicycleStrike }, Art.BicycleFoot(Art.BicycleStrike)),
+                (new CharState { Pose = Pose.Bicycle, Bicycle = 0.72f }, null),
+                (new CharState { Pose = Pose.Bicycle, Bicycle = 1f, Dizzy = true }, null),
+            };
+            for (int k = 0; k < sts.Length; k++)
+            {
+                float x0 = 90 + k * 180;
+                if (sts[k].Ball is PointF b)
+                {
+                    var c = new PointF(x0 + b.X * bs, gy + b.Y * bs - ball / 2);
+                    FakeIcon(g, new RectangleF(c.X - ball / 2, c.Y - ball / 2, ball, ball), k);
+                }
+                var s = g.Save(); g.TranslateTransform(x0, gy); g.ScaleTransform(bs, bs);
+                Art.DrawWorker(g, sts[k].St); g.Restore(s);
+            }
         }
         // rayon : survolté (sourcils), charge à moitié, charge pleine, tir avec le faisceau
         {

@@ -2,7 +2,7 @@
 
 namespace Ouvrier;
 
-enum Pose { Stand, Walk, Hammer, Sit, Thumbs, Surprise, Nap, Sweep, Stretch, Wipe, Lounge, Throw, Kick, Push, Dance, Blast }
+enum Pose { Stand, Walk, Hammer, Sit, Thumbs, Surprise, Nap, Sweep, Stretch, Wipe, Lounge, Throw, Kick, Push, Dance, Blast, Juggle, Bicycle }
 enum Prop { Cig, Coffee, Sandwich }
 
 /// <summary>Tout ce qu'il faut pour dessiner une image de l'ouvrier.</summary>
@@ -32,6 +32,8 @@ class CharState
     public float BlastCharge;   // pose Blast : 0..1 la boule d'énergie grossit
     public float BlastFire;     // pose Blast : 0 il charge (mains en arrière), 1 il tire (bras tendus)
     public bool Angry;          // sourcils froncés
+    public float JuggleK;       // pose Juggle : 0 pied au sol, 1 pied levé qui touche le ballon
+    public float Bicycle;       // pose Bicycle : 0..1 déroulé du retourné acrobatique
     public bool EyesClosed, Wink, Blink, MouthO, ArmsUp, Scared, Dizzy;
 }
 
@@ -687,6 +689,8 @@ static partial class Art
             case Pose.Push: DrawPushing(g, st); break;
             case Pose.Dance: DrawDancing(g, st); break;
             case Pose.Blast: DrawBlasting(g, st); break;
+            case Pose.Juggle: DrawJuggling(g, st); break;
+            case Pose.Bicycle: DrawBicycle(g, st); break;
             default: // Stand, Thumbs, Surprise
             {
                 float oy = st.Pose == Pose.Stand ? MathF.Sin(st.Time * 2.2f) * 0.5f : 0f;

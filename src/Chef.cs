@@ -298,6 +298,8 @@ partial class ChefForm : Form
             ("Radio de chantier", "Posée sur la barre des tâches", fun, () => Who().RadioNow(), () => !app.Cfg.Radio ? "Radio coupée (Réglages)" : null),
             ("Match de foot", "Deux buts, un ballon-icône", fun, () => { if (app.HiddenByUser) app.SetHidden(false); app.FootNow(); },
                 () => TwoOff() ?? FixedOff()),
+            ("Jongles", "Des passes… ou un retourné !", fun, () => { if (app.HiddenByUser) app.SetHidden(false); app.JuggleNow(); },
+                () => TwoOff() ?? FixedOff()),
         });
 
         Text2(p, "Provoquer un dégât :", Left0, y + D(8), fBold, Ink);

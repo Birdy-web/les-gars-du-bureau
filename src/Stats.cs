@@ -13,7 +13,7 @@ class Stats
     {
         "réparations", "dégâts réparés", "chantiers", "icônes déménagées", "pauses", "siestes",
         "discussions", "bagarres gagnées", "tirs réussis", "icônes reçues", "vols planés", "coups de pied",
-        "icônes poussées", "voyages en télescopique", "buts marqués", "matchs gagnés", "mètres parcourus",
+        "icônes poussées", "voyages en télescopique", "buts marqués", "matchs gagnés", "jongles", "retournés", "plaqués au bord", "mètres parcourus",
     };
 
     readonly Dictionary<string, double> total = new(), today = new();

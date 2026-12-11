@@ -64,11 +64,15 @@ et **Momo** (casquette rouge, moustache, salopette ardoise, caisse bleue). Ils :
   icônes en poteaux** pour faire leur but, posent **une icône en guise de ballon** au rond central… et jouent pour de
   vrai : dribbles, frappes, poteaux, arrêts du gardien, petits ponts. Premier à 3 buts (ou fin du temps). Ensuite le
   ballon file dans une case libre et les buts restent en place, pour la revanche.
+- **Jongles** : l'un lève une icône du pied et la fait jongler (pied, coup de tête), puis la passe à l'autre, qui
+  jongle à son tour et la renvoie… Plusieurs échanges, jusqu'au raté, ou jusqu'au **retourné acrobatique** : dos à
+  l'autre, il bascule tête en bas et lui envoie l'icône en pleine poire. L'autre part en pantin et va s'écraser contre
+  le bord de l'écran, où il reste collé un instant avant de glisser. L'icône retombe ensuite dans une case libre.
 - **Pauses causette** : l'un va voir l'autre, petite discussion, tope là. Ça finit parfois en pause café… ou en bagarre.
 - **Pauses à deux** : quand l'un est en pause, l'autre vient souvent s'asseoir à côté.
 - **Rythme de la journée** : bonjour/bonsoir au démarrage, pause déj vers midi, plus de siestes la nuit,
   vendredi après-midi plus détendu.
-- **Rapport de chantier** : réparations, dégâts, chantiers, icônes déménagées, pauses, bagarres gagnées, buts marqués, matchs gagnés,
+- **Rapport de chantier** : réparations, dégâts, chantiers, icônes déménagées, pauses, bagarres gagnées, buts marqués, matchs gagnés, jongles, retournés,
   tirs réussis, mètres parcourus… pour aujourd'hui et depuis le début, par ouvrier.
 
 </details>
@@ -137,7 +141,7 @@ Options :
 | `--demo` | simule une installation 2,5 s après le démarrage |
 | `--top` | toujours au premier plan (non sauvegardé) |
 | `--test=rag\|carry\|sweep\|nap\|coffee\|lunch\|travel\|hammock\|tidy` | déclenche une animation au démarrage (pour tester) |
-| `--test=fight\|chat\|team\|crew\|foot` | bagarre, discussion, pause d'équipe, départ puis retour de Momo, match de foot |
+| `--test=fight\|chat\|team\|crew\|foot\|jongle` | bagarre, discussion, pause d'équipe, départ puis retour de Momo, match de foot, jongles |
 | `--test=push\|kick\|tele\|drop` | poussée au balai, coup de pied, télescopique, icône lâchée quand on l'attrape (puis coup de pied) |
 | `--test=brouette\|brouette-seul` | la brouette (à deux si Momo est là, ou seul) ; en test, une icône tombe forcément en route |
 | `--test=benne` / `--test=camion` | une poussière nettoyée puis le sac à la benne / la corbeille « vidée » pour de faux : le camion échange la benne (aucun fichier touché) |
@@ -146,10 +150,10 @@ Options :
 | `--quit` | demande à l'ouvrier déjà lancé de quitter proprement |
 | `--test=dust\|web\|crack\|leak\|stain` | crée ce dégât et le fait réparer |
 | `--quit=N` | quitte proprement après N secondes (pour les tests) |
-| `--trace=fichier.txt` | journal des scènes (bagarre, discussion, foot) |
+| `--trace=fichier.txt` | journal des scènes (bagarre, discussion, foot, jongles) |
 | `--undo` | remet les icônes déménagées à leur place d'origine, puis quitte |
 | `--save-layout` / `--restore-layout` | photographie / restaure la disposition des icônes, puis quitte |
-| `--preview fichier.png` | génère une planche de toutes les poses, des dégâts, du hamac, du télescopique, de la brouette, de la radio et du rayon |
+| `--preview fichier.png` | génère une planche de toutes les poses, des dégâts, du hamac, du télescopique, de la brouette, de la radio, des jongles (et du retourné) et du rayon |
 | `--chef dossier` | une image de chaque onglet du bureau du chef de chantier |
 | `--icons fichier.txt` | liste les icônes du bureau détectées |
 | `--restore-dump fichier.txt` | remet les icônes aux places d'un fichier `--icons` (outil de test) |
@@ -171,7 +175,7 @@ Chacun ouvre le **bureau du chef de chantier**, une seule fenêtre à quatre ong
 
 - **Missions** : choisir qui s'y colle (n'importe qui, Gégé ou Momo), puis donner un ordre. Travaux : réparer une
   icône, réparer un dégât, coup de balai, déménager une icône, pousser au balai, télescopique, brouette, sac à la benne, changer d'écran.
-  Pauses : clope, pause générale, causette, sieste, hamac. Pour rire : bagarre, nouvelle app (test), radio de chantier, match de foot,
+  Pauses : clope, pause générale, causette, sieste, hamac. Pour rire : bagarre, nouvelle app (test), radio de chantier, match de foot, jongles,
   provoquer un dégât (poussière, toile, fissure, fuite, tache). Ce qui est impossible sur le moment est grisé, avec la raison.
 - **L'équipe** : Gégé seul ou avec Momo ; pour chacun, nom, couleurs (casquette, t-shirt, salopette, bottes, caisse,
   peau, cheveux), moustache, lunettes, et **caractère** (équilibré, bosseur, flemmard, bagarreur, bavard) qui change
@@ -190,7 +194,7 @@ Seuls les petits mouvements (coup de marteau, coup de balai dessous, poids du ha
 exacte, même si l'appli plante. Tous les déplacements sont notés dans `moved.txt` et annulables depuis les Réglages ou avec
 `--undo`. Le mode **« Icônes fixes »** interdit tout déplacement : il ne reste que les petits mouvements (l'icône
 poussée au balai bouge à peine puis revient, le coup de pied fait juste trembler l'icône… et mal au pied), et pas de
-bagarre, ni foot, ni télescopique, ni brouette (les icônes qui sautillent sur la musique, elles, reviennent toujours à leur place).
+bagarre, ni foot, ni jongles, ni télescopique, ni brouette (les icônes qui sautillent sur la musique, elles, reviennent toujours à leur place).
 En plus, une
 **photo de la disposition** est prise au premier lancement : « Tout remettre comme sur la photo » remet chaque icône
 à sa place, quoi qu'il se soit passé. Si « Organiser automatiquement les icônes » est activé sur le bureau, ils ne
@@ -221,6 +225,8 @@ déménagées), `layout.txt` (photo de la disposition), `stats.ini` (rapport de 
 | `src/WorkerWork.cs` | réparation des dégâts, hamac, et leurs étapes (chiffon, serpillière, sieste) |
 | `src/Team.cs` | vie d'équipe : scènes à deux (discussion, bagarre à coups d'icônes), pauses à deux, coup de main |
 | `src/Foot.cs` | match de foot : choix du terrain, icônes dégagées, poteaux et ballon, joueurs, physique du ballon |
+| `src/Juggle.cs` | jongles : touches au pied et à la tête, passes, retourné acrobatique, éjection contre le bord de l'écran |
+| `src/ArtJuggle.cs` | dessin des poses de jongle et du retourné |
 | `src/WorkerMoves.cs` | icônes bousculées : poussée au balai, coup de pied rageur |
 | `src/Tele.cs` | le télescopique : choix de la colonne à déplacer, manœuvre complète |
 | `src/ArtTele.cs` | dessin du télescopique et de son conducteur |

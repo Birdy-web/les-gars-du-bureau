@@ -278,6 +278,15 @@ class App : IDisposable
         new Foot(this, a, b).Start();
     }
 
+    public void JuggleNow()
+    {
+        if (!TeamReady(out var a, out var b)) { Worker.Say(Crew.Count < 2 ? "Jongler tout seul, c'est moins drôle…" : "Pas maintenant, on bosse !", 2.2f); return; }
+        AbortScenes();
+        a.Interrupt(); b.Interrupt();
+        if (Juggle.Why(a, b) is string why) { a.Say(why, 2.4f); Trace("jongles impossibles : " + why); return; }
+        Juggle.Make(this, a, b)?.Start();
+    }
+
     public void TeamBreak()
     {
         var lead = Pick();
@@ -826,7 +835,7 @@ class App : IDisposable
         {
             testStage = 1;
             var wa = Screen.PrimaryScreen.WorkingArea;
-            if (Test is "fight" or "chat" or "team" or "foot")
+            if (Test is "fight" or "chat" or "team" or "foot" or "jongle")
             {
                 if (Crew.Count < 2) AddWorker(Look.Momo, null);
                 float cx = wa.X + wa.Width / 2f, y = wa.Bottom - 40 * Scale;
@@ -836,6 +845,7 @@ class App : IDisposable
                 if (Test == "fight") FightNow();
                 else if (Test == "chat") ChatNow();
                 else if (Test == "foot") FootNow();
+                else if (Test == "jongle") JuggleNow();
                 else TeamBreak();
                 return;
             }
@@ -939,7 +949,7 @@ class App : IDisposable
         cfg.Fixed = on; cfg.Save();
         if (!on) return;
         // plus le droit de déplacer : on arrête ce qui déplace des icônes (elles reviennent chez elles)
-        foreach (var s in Scenes.Where(s => s is Duel or Foot).ToList()) s.Abort();
+        foreach (var s in Scenes.Where(s => s is Duel or Foot or Juggle).ToList()) s.Abort();
         foreach (var w in Crew) if (w.MovesIcons) w.Interrupt();
         Loose.SendHome();
         Pick().Say("Compris, on ne touche plus aux icônes.", 2.4f);

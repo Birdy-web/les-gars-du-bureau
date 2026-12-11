@@ -749,6 +749,28 @@ class App : IDisposable
             }
             return;
         }
+        if (Test == "secoue")
+        {
+            // on l'attrape, on le secoue fort ~2 s, on le lâche : super rebonds puis rayon
+            if (testStage == 0 && testT > 1.5f)
+            {
+                testStage = 1;
+                testFrom = Worker.ToWorld(new PointF(0, -60));
+                Worker.BeginGrab(Point.Round(testFrom));
+            }
+            else if (testStage == 1 && testT < 4f)
+            {
+                float k = testT - 1.5f;
+                Worker.DragTo(Point.Round(new PointF(testFrom.X + MathF.Sin(k * 26f) * 110 * Scale, testFrom.Y - 160 * Scale + MathF.Cos(k * 17f) * 40 * Scale)));
+            }
+            else if (testStage == 1)
+            {
+                testStage = 2;
+                Trace($"lâché, survolté={Worker.Charged}");
+                Worker.EndGrab();
+            }
+            return;
+        }
         if (Test == "crew")
         {
             if (testStage == 0 && testT > 1.5f) { testStage = 1; SetCrew(1, false); Trace($"dismiss: crew={Crew.Count} leaving={Crew.Count(w => w.Leaving)}"); }
@@ -843,6 +865,7 @@ class App : IDisposable
                     testStage = 20;
                     break;
                 case "kick": Worker.Interrupt(); Worker.PlanKick(); break;
+                case "rayon": Worker.Interrupt(); Worker.PlanBlast(); break; // le rayon tout seul, sans secousse
                 case "drop": // il porte une icône… et on l'attrape en route : elle tombe et reste où elle tombe
                     Worker.CarryNow();
                     testStage = 10;

@@ -30,6 +30,9 @@ et **Momo** (casquette rouge, moustache, salopette ardoise, caisse bleue). Ils :
   et les icônes glissent chacune jusqu'à une case libre, sans jamais se superposer. À deux, l'un charge et l'autre conduit ;
 - **la radio de chantier** : ils posent une radio sur la barre des tâches. Quand de la musique sort des haut-parleurs,
   ils viennent danser à côté (s'il n'y a pas encore de radio, le premier libre va la chercher), et les icônes proches sautillent en rythme (puis reviennent exactement à leur place).
+- **le secouer, c'est le chercher** : attrape un ouvrier et secoue-le fort pendant deux secondes. Il devient survolté :
+  lâché, il rebondit dans tous les sens sur les bords de l'écran, puis se relève, charge une boule d'énergie…
+  et lâche un rayon qui fait valser les icônes sur son passage (elles retombent sur des cases libres).
   Seul le niveau du son de sortie est lu (comme le vumètre du mélangeur de volume) : rien n'est enregistré ;
 - **la benne à gravats** : posée dans une case libre près de la corbeille, elle se remplit avec elle (gravats, planches,
   vieux sacs) et affiche « BENNE PLEINE » quand ça déborde ; les gars y descendent un sac de gravats après avoir nettoyé
@@ -133,6 +136,7 @@ Options :
 | `--test=push\|kick\|tele\|drop` | poussée au balai, coup de pied, télescopique, icône lâchée quand on l'attrape (puis coup de pied) |
 | `--test=brouette\|brouette-seul` | la brouette (à deux si Momo est là, ou seul) ; en test, une icône tombe forcément en route |
 | `--test=benne` / `--test=camion` | une poussière nettoyée puis le sac à la benne / la corbeille « vidée » pour de faux : le camion échange la benne (aucun fichier touché) |
+| `--test=secoue` / `--test=rayon` | on le secoue fort puis on le lâche : super rebonds, puis le rayon / le rayon tout seul |
 | `--test=radio` | pose la radio puis simule 22 s de musique (aucun son n'est lu) : ils dansent, les icônes proches sautillent |
 | `--quit` | demande à l'ouvrier déjà lancé de quitter proprement |
 | `--test=dust\|web\|crack\|leak\|stain` | crée ce dégât et le fait réparer |
@@ -140,7 +144,7 @@ Options :
 | `--trace=fichier.txt` | journal des scènes (bagarre, discussion) |
 | `--undo` | remet les icônes déménagées à leur place d'origine, puis quitte |
 | `--save-layout` / `--restore-layout` | photographie / restaure la disposition des icônes, puis quitte |
-| `--preview fichier.png` | génère une planche de toutes les poses, des dégâts, du hamac, du télescopique, de la brouette et de la radio |
+| `--preview fichier.png` | génère une planche de toutes les poses, des dégâts, du hamac, du télescopique, de la brouette, de la radio et du rayon |
 | `--chef dossier` | une image de chaque onglet du bureau du chef de chantier |
 | `--icons fichier.txt` | liste les icônes du bureau détectées |
 | `--restore-dump fichier.txt` | remet les icônes aux places d'un fichier `--icons` (outil de test) |
@@ -218,6 +222,8 @@ déménagées), `layout.txt` (photo de la disposition), `stats.ini` (rapport de 
 | `src/ArtBarrow.cs` | dessin de la brouette, de la radio, et des poses « pousse » et « danse » |
 | `src/Benne.cs` | benne à gravats : lecture de la corbeille (`SHQueryRecycleBin`), place près d'elle, sacs de gravats, camion porte-benne |
 | `src/ArtBenne.cs` | dessin de la benne, du camion porte-benne et du sac de gravats |
+| `src/Blast.cs` | secousse détectée pendant qu'on le tient, super rebonds sur les bords, rayon d'énergie qui souffle les icônes |
+| `src/ArtBlast.cs` | dessin des poses de charge et de tir, de la boule d'énergie et du rayon |
 | `src/Radio.cs` | radio de chantier : niveau du son de sortie (`IAudioMeterInformation`), détection de la musique et du tempo, fenêtre de la radio, danse, icônes qui sautillent |
 | `src/Loose.cs` | icônes lâchées ou shootées qui volent, rebondissent et se posent dans la case libre la plus proche |
 | `src/Stats.cs` | compteurs du rapport de chantier |

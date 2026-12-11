@@ -2,7 +2,7 @@
 
 namespace Ouvrier;
 
-enum Pose { Stand, Walk, Hammer, Sit, Thumbs, Surprise, Nap, Sweep, Stretch, Wipe, Lounge, Throw, Kick, Push, Dance }
+enum Pose { Stand, Walk, Hammer, Sit, Thumbs, Surprise, Nap, Sweep, Stretch, Wipe, Lounge, Throw, Kick, Push, Dance, Blast }
 enum Prop { Cig, Coffee, Sandwich }
 
 /// <summary>Tout ce qu'il faut pour dessiner une image de l'ouvrier.</summary>
@@ -28,6 +28,10 @@ class CharState
     public int DanceStyle;      // pose Dance : 0 bras en l'air, 1 twist
     public float WalkSpeed = 1; // pose Walk : allure (1 = pas normal), pour l'amplitude des pas et l'inclinaison
     public bool Sack;           // il porte un sac de gravats sur l'épaule
+    public float BlastAim;      // pose Blast : angle des bras en degrés (négatif = vers le haut)
+    public float BlastCharge;   // pose Blast : 0..1 la boule d'énergie grossit
+    public float BlastFire;     // pose Blast : 0 il charge (mains en arrière), 1 il tire (bras tendus)
+    public bool Angry;          // sourcils froncés
     public bool EyesClosed, Wink, Blink, MouthO, ArmsUp, Scared, Dizzy;
 }
 
@@ -401,6 +405,13 @@ static partial class Art
         Eye(g, Pt(hx + 2.5f + lx, hy + 0.5f), closed, false, big, st.Dizzy);
         Eye(g, Pt(hx + 11f + lx, hy + 0.5f), closed, st.Wink, big, st.Dizzy);
 
+        if (st.Angry)
+        {
+            // sourcils froncés
+            using var bp = P(Outline, 1.8f);
+            g.DrawLine(bp, hx - 1.5f + lx, hy - 3.4f, hx + 5f + lx, hy - 1f);
+            g.DrawLine(bp, hx + 8.5f + lx, hy - 1f, hx + 14.5f + lx, hy - 3.4f);
+        }
         Ell(g, Blush, hx - 1.5f, hy + 6.5f, 3.2f, 2f, 0);
         Ell(g, Blush, hx + 15.2f, hy + 6f, 2.2f, 1.8f, 0);
 
@@ -675,6 +686,7 @@ static partial class Art
             }
             case Pose.Push: DrawPushing(g, st); break;
             case Pose.Dance: DrawDancing(g, st); break;
+            case Pose.Blast: DrawBlasting(g, st); break;
             default: // Stand, Thumbs, Surprise
             {
                 float oy = st.Pose == Pose.Stand ? MathF.Sin(st.Time * 2.2f) * 0.5f : 0f;

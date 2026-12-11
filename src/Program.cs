@@ -182,7 +182,7 @@ static class Program
         };
         var damages = new[] { WearKind.Dust, WearKind.Web, WearKind.Crack, WearKind.Leak, WearKind.Stain };
         int cw = (int)(100 * sc), ch = (int)(110 * sc);
-        int cols = 5, rows = (poses.Count + 1 + damages.Length + cols - 1) / cols + 5; // + hamac, télescopique, brouette et radio, benne et camion, cycle de marche
+        int cols = 5, rows = (poses.Count + 1 + damages.Length + cols - 1) / cols + 6; // + rayon, hamac, télescopique, brouette et radio, benne et camion, cycle de marche
         using var bmp = new Bitmap(cw * cols, ch * rows, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -254,6 +254,32 @@ static class Program
                 look.Ripples.Add(0.25f);
             }
             look.Paint(g, G, new PointF(x + cw / 2f, y + ch * 0.55f), sc);
+        }
+        // rayon : survolté (sourcils), charge à moitié, charge pleine, tir avec le faisceau
+        {
+            float y = (rows - 6) * ch;
+            g.DrawString("Rayon", f, Brushes.White, 6, y + 4);
+            const float bs = 2.4f;
+            float gy = y + ch - 24;
+            var sts = new[]
+            {
+                new CharState { Pose = Pose.Stand, Angry = true, MouthO = true },
+                new CharState { Pose = Pose.Blast, BlastCharge = 0.5f, Angry = true, Time = 0.3f },
+                new CharState { Pose = Pose.Blast, BlastCharge = 1f, Angry = true, MouthO = true, Time = 0.5f },
+                new CharState { Pose = Pose.Blast, BlastCharge = 1f, BlastFire = 1, BlastAim = -20 - Art.BlastLean, Angry = true, MouthO = true, Time = 0.7f },
+            };
+            float[] xs = { 90, 260, 450, 680 };
+            for (int k = 0; k < sts.Length; k++)
+            {
+                var s = g.Save(); g.TranslateTransform(xs[k], gy); g.ScaleTransform(bs, bs);
+                Art.DrawWorker(g, sts[k]); g.Restore(s);
+            }
+            var last = sts[^1];
+            var hand = Art.BlastHand(last); var d = Art.BlastDir(last);
+            var o = new PointF(xs[^1] + (hand.X + d.X * 5) * bs, gy + (hand.Y + d.Y * 5) * bs);
+            for (int k = 0; k < 3; k++) FakeIcon(g, new RectangleF(1050 + k * 150, gy - 230 - k * 40, 70, 70), k);
+            Art.DrawBeam(g, o, d, 700, bs, 0.7f, 1);
+            { var s2 = g.Save(); g.TranslateTransform(xs[^1], gy); g.ScaleTransform(bs, bs); Art.DrawWorker(g, last); g.Restore(s2); }
         }
         // hamac (tendu, avec l'ouvrier dedans) et hamac qui pend
         {

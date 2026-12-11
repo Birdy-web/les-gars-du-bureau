@@ -733,6 +733,7 @@ partial class Worker
         if (Ham?.Bounds(this) is RectangleF hb) r = RectangleF.Union(r, hb);
         if (Tele != null) r = RectangleF.Union(r, Tele.Bounds());
         if (Barrow != null) r = RectangleF.Union(r, Barrow.Bounds());
+        if (cur is BlastStep bs && bs.Bounds is RectangleF bb) r = RectangleF.Union(r, bb);
         // tailles arrondies pour ne pas réallouer la surface à chaque image
         int w = (int)MathF.Ceiling(r.Width / 32) * 32, h = (int)MathF.Ceiling(r.Height / 32) * 32;
         return new Rectangle((int)MathF.Round(r.X), (int)MathF.Round(r.Y), w, h);
@@ -742,7 +743,7 @@ partial class Worker
     {
         if (rag != null || Offstage) return;
         if (Tele != null) { Say(Pick(DrivePoked), 1.6f); return; }
-        if (Building || cur is SceneStep) { Say(Pick(Poked), 1.4f); return; }
+        if (Building || cur is SceneStep or BlastStep) { Say(Pick(Poked), 1.4f); return; }
         if (St.Pose == Pose.Lounge && Ham?.Occupied == true)
         {
             // on le réveille en sursaut : il tombe du hamac
@@ -766,6 +767,8 @@ partial class Worker
                 ? LoungeRag(lc, WorkBottom(c))
                 : new Ragdoll(new PointF(Pos.X, Pos.Y + St.JumpY * S), Facing, S, SystemInformation.VirtualScreen, WorkBottom(c));
         }
+        StopSuper();
+        ResetShake();
         rag.Grab(rag.Nearest(c), c);
         dragging = true;
         St.Scared = true; St.Dizzy = false; St.EyesClosed = false;
@@ -777,6 +780,7 @@ partial class Worker
         if (rag == null) return;
         rag.PinTarget = c;
         rag.Ground = WorkBottom(c);
+        TrackShake(c);
     }
 
     public void EndGrab()
@@ -787,7 +791,8 @@ partial class Worker
         var pel = rag.P[Ragdoll.Pelvis];
         rag.Release(MathF.Min(WorkBottom(pel), lowest + 35 * S));
         ragT = settleT = 0;
-        if (rag.MaxSpeed > 7 * S || NextKick) { Say(Pick(Thrown), 1.4f); Stat("vols planés"); flung = true; }
+        if (charged) StartSuper();
+        else if (rag.MaxSpeed > 7 * S || NextKick) { Say(Pick(Thrown), 1.4f); Stat("vols planés"); flung = true; }
     }
 
     void UpdateRag(float dt)
@@ -801,7 +806,8 @@ partial class Worker
             for (int i = 0; i < 4; i++) Fx.Dust(rag.ImpactAt.X, rag.ImpactAt.Y, S);
             if (rag.Impact > 9 * S) { Fx.Twinkles(rag.P[Ragdoll.Head].X, rag.P[Ragdoll.Head].Y, 10 * S, 3, S); St.Scared = false; St.Dizzy = true; }
         }
-        if (dragging) { St.Scared = true; return; }
+        if (dragging) { St.Scared = !charged; ShakeTick(dt); return; }
+        if (superT > 0) { SuperTick(dt); return; }
         ragT += dt;
         if (ragT > 0.25f && rag.MaxSpeed < 2.5f * S) { St.Scared = false; St.Dizzy = true; }
         settleT = rag.MaxSpeed < 0.4f * S ? settleT + dt : 0;
@@ -817,10 +823,15 @@ partial class Worker
         St.Scared = false; St.Dizzy = false;
         Fx.Dust(Pos.X, Pos.Y, S);
         var lines = knocked ? AfterHit : AfterThrow;
+        bool blast = blastNext && !knocked && cur is not SceneStep && !Leaving;
+        blastNext = charged = false;
+        St.Angry = blast;
         // lancé à travers le bureau : ça l'énerve, et parfois il passe ses nerfs sur une icône
         bool angry = !knocked && flung && cur is not SceneStep && !Leaving && (NextKick || R.NextDouble() < (Look.Mood == Mood.Bagarreur ? 0.9 : Look.Mood == Mood.Flemmard ? 0.3 : 0.6));
         knocked = flung = NextKick = false;
-        var after = angry
+        var after = blast
+            ? new Step[] { new DizzyStep(0.7f), new ActionStep(w => w.Say("Tu vas voir ce que tu vas voir…", 1.8f)), new IdleStep(0.6f), new ActionStep(w => w.PlanBlast()) }
+            : angry
             ? new Step[] { new DizzyStep(1.4f), new ActionStep(w => w.Say(Pick(Angry), 2f)), new IdleStep(0.5f), new ActionStep(w => w.PlanKick()) }
             : new Step[] { new DizzyStep(1.8f), new ActionStep(w => w.Say(Pick(lines), 2.2f)), new IdleStep(0.8f) };
         if (cur is SceneStep ss) ss.Sc.Push(this, after); else Insert(after);
@@ -837,6 +848,7 @@ partial class Worker
             else
             {
                 Barrow?.Draw(g);
+                (cur as BlastStep)?.Draw(g, this); // derrière lui : ses mains tiennent le départ du rayon
                 if (!Offstage) DrawBody(g);
             }
         }

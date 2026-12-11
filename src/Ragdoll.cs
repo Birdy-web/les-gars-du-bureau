@@ -37,6 +37,28 @@ class Ragdoll
     /// <summary>Plus forte vitesse d'impact au sol pendant la dernière mise à jour (px / sous-pas).</summary>
     public float Impact;
     public PointF ImpactAt;
+    /// <summary>Mode « survolté » : rebonds presque sans perte sur tous les bords (0 = normal).</summary>
+    public float Bouncy;
+    /// <summary>Plus fort choc contre un bord (murs, plafond, sol) pendant la dernière mise à jour, en mode survolté.</summary>
+    public float WallImpact;
+    public PointF WallAt;
+
+    /// <summary>Vitesse moyenne du pantin (px / sous-pas).</summary>
+    public PointF Velocity
+    {
+        get
+        {
+            float x = 0, y = 0;
+            for (int i = 0; i < N; i++) { x += P[i].X - O[i].X; y += P[i].Y - O[i].Y; }
+            return new PointF(x / N, y / N);
+        }
+    }
+
+    /// <summary>Ajoute une vitesse (px / sous-pas) à tout le pantin.</summary>
+    public void Push(float vx, float vy)
+    {
+        for (int i = 0; i < N; i++) O[i] = new PointF(O[i].X - vx, O[i].Y - vy);
+    }
 
     /// <param name="angleDeg">Rotation de la pose de départ autour des pieds (0 = debout).</param>
     public Ragdoll(PointF feet, int facing, float scale, RectangleF walls, float ground, float angleDeg = 0)
@@ -108,7 +130,7 @@ class Ragdoll
     {
         int n = Math.Clamp((int)MathF.Ceiling(dt * 120f), 1, 8);
         float h = dt / n, grav = 1600f * s * h * h;
-        Impact = 0;
+        Impact = 0; WallImpact = 0;
         for (int k = 0; k < n; k++)
         {
             for (int i = 0; i < N; i++)
@@ -145,6 +167,11 @@ class Ragdoll
         pinPrev = PinTarget;
     }
 
+    void Hit(float v, float x, float y)
+    {
+        if (v > WallImpact) { WallImpact = v; WallAt = new PointF(x, y); }
+    }
+
     void Collide()
     {
         for (int i = 0; i < N; i++)
@@ -153,6 +180,17 @@ class Ragdoll
             float r = Radius[i] * s;
             var p = P[i]; var o = O[i];
             float vx = p.X - o.X, vy = p.Y - o.Y;
+            if (Bouncy > 0)
+            {
+                // survolté : il rebondit comme une balle de caoutchouc sur les quatre bords
+                float e = Bouncy;
+                if (p.Y > Ground - r && vy > 0) { Hit(vy, p.X, Ground); p.Y = Ground - r; o.Y = p.Y + vy * e; }
+                if (p.Y < Walls.Top + r && vy < 0) { Hit(-vy, p.X, Walls.Top); p.Y = Walls.Top + r; o.Y = p.Y + vy * e; }
+                if (p.X < Walls.Left + r && vx < 0) { Hit(-vx, Walls.Left, p.Y); p.X = Walls.Left + r; o.X = p.X + vx * e; }
+                if (p.X > Walls.Right - r && vx > 0) { Hit(vx, Walls.Right, p.Y); p.X = Walls.Right - r; o.X = p.X + vx * e; }
+                P[i] = p; O[i] = o;
+                continue;
+            }
             if (p.Y > Ground - r)
             {
                 if (vy > Impact) { Impact = vy; ImpactAt = new PointF(p.X, Ground); }

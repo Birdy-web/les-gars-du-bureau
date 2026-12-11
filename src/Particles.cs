@@ -1,6 +1,6 @@
-namespace Ouvrier;
+﻿namespace Ouvrier;
 
-enum PK { Spark, Smoke, Dust, Star, Z, Drop, Spider }
+enum PK { Spark, Smoke, Dust, Star, Z, Drop, Spider, Note }
 
 class Particle
 {
@@ -79,11 +79,23 @@ class Particles
                 case PK.Spider:
                     DamageLook.DrawSpider(g, p.X, p.Y, p.Size, p.Rot, MathF.Min(1, t * 3));
                     break;
+                case PK.Note:
+                {
+                    float a = MathF.Min(1, t * 2.5f) * MathF.Min(1, (1 - t) * 6f);
+                    Art.Note(g, p.X + MathF.Sin(p.Rot) * p.Size * 0.8f, p.Y, p.Size, MathF.Sin(p.Rot * 0.7f) * 14f, Art.A(p.C, a));
+                    break;
+                }
             }
         }
     }
 
     static readonly FontFamily ZFont = new("Segoe UI");
+
+    /// <summary>Une note de musique qui monte en ondulant (radio de chantier).</summary>
+    public void Note(float x, float y, float s, Color c)
+    {
+        Add(new Particle { K = PK.Note, X = x, Y = y, VX = Rnd(-10, 10) * s, VY = -Rnd(26, 38) * s, Life = Rnd(1.3f, 1.9f), Size = Rnd(5f, 6.5f) * s, VR = Rnd(2.5f, 4f), C = c });
+    }
 
     public void Zzz(float x, float y, float s)
     {

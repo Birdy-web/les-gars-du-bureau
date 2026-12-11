@@ -85,13 +85,13 @@ partial class Worker
                              && cur is not SceneStep && Activity is "idle" or "wander" or "sweep" or "stretch" or "repair" or "travel";
 
     /// <summary>Occupé à quelque chose qu'on n'interrompt pas depuis le menu.</summary>
-    public bool Busy => Building || rag != null || Tele != null || Offstage;
+    public bool Busy => Building || rag != null || Tele != null || Offstage || Barrow != null;
     public bool Driving => Tele != null;
     /// <summary>Il tient une icône qu'il déplace pour de bon (pas un petit mouvement).</summary>
-    public bool MovesIcons => Tele != null || Offstage || IconMover.Live.Any(h => h.Owner == this && !h.Light);
+    public bool MovesIcons => Tele != null || Offstage || Barrow != null || IconMover.Live.Any(h => h.Owner == this && !h.Light);
     public bool CarryingIcon => St.ArmsUp && IconMover.Live.Any(h => h.Owner == this && !h.Light);
     /// <summary>Icône réservée par son plan en cours (en plus de <see cref="TargetIcon"/>).</summary>
-    public bool Claims(string name) => teleJob != null && teleJob.Uses(name);
+    public bool Claims(string name) => teleJob != null && teleJob.Uses(name) || barrowJob != null && barrowJob.Uses(name);
 
     public bool OnBreak => cur is SitBreakStep;
     public Prop BreakProp => St.Prop;
@@ -108,7 +108,7 @@ partial class Worker
     {
         time += dt;
         St.Time = time;
-        SinceBreak += dt; SinceNap += dt; SinceChat += dt; SinceFight += dt; SinceTele += dt;
+        SinceBreak += dt; SinceNap += dt; SinceChat += dt; SinceFight += dt; SinceTele += dt; SinceBarrow += dt; SinceDance += dt;
         IconMover.Owner = this;
 
         blinkTimer -= dt;
@@ -129,6 +129,7 @@ partial class Worker
         }
 
         if (Ham != null) UpdateHammock(dt);
+        Barrow?.Sync(dt);
         IconMover.Owner = null;
         Fx.Update(dt);
         if (bubbleT > 0) { bubbleT -= dt; bubbleAge += dt; }
@@ -179,6 +180,7 @@ partial class Worker
         c?.End(this);
         steps.Clear();
         ReleaseIcons();
+        DropBarrow();
         TargetIcon = null;
         teleJob = null;
         Tele = null;
@@ -389,6 +391,9 @@ partial class Worker
             (lift ? 6 * workK : 0, "sweep", () => { if (!PlanSweepUnder()) PlanSweep(); }),
             (lift ? 7 * workK : 0, "push", () => { if (!PlanSweepPush()) PlanSweep(); }),
             (move && App.Cfg.Tele && SinceTele > 300 ? 2.5 * workK : 0, "tele", () => { if (!PlanTele()) PlanWander(); }),
+            (move && SinceBarrow > 240 && App.Icons.Count >= 6 ? 3 * workK : 0, "barrow", () => { if (!PlanBarrow()) PlanWander(); }),
+            (App.Cfg.Radio && App.Radio == null && !App.Crew.Any(c => c.Activity == "radio") ? 2 : 0, "radio", PlanRadio),
+            (App.Radio != null && App.Ear.Playing && SinceDance > 90 ? 10 : 0, "dance", PlanDance),
             (5, "stretch", () => Enqueue(new StretchStep(2.2f), new IdleStep(0.4f))),
             (6, "idle", () => Enqueue(new IdleStep(Rf(1.5f, 4f)))),
             // en équipe
@@ -712,6 +717,7 @@ partial class Worker
         var r = new RectangleF(c.X - W / 2f, c.Y - ay, W, H);
         if (Ham?.Bounds(this) is RectangleF hb) r = RectangleF.Union(r, hb);
         if (Tele != null) r = RectangleF.Union(r, Tele.Bounds());
+        if (Barrow != null) r = RectangleF.Union(r, Barrow.Bounds());
         // tailles arrondies pour ne pas réallouer la surface à chaque image
         int w = (int)MathF.Ceiling(r.Width / 32) * 32, h = (int)MathF.Ceiling(r.Height / 32) * 32;
         return new Rectangle((int)MathF.Round(r.X), (int)MathF.Round(r.Y), w, h);
@@ -813,10 +819,14 @@ partial class Worker
         try
         {
             if (Tele != null) Tele.Draw(g, St);
-            else if (!Offstage) DrawBody(g);
+            else
+            {
+                Barrow?.Draw(g);
+                if (!Offstage) DrawBody(g);
+            }
         }
         finally { Art.Use(Look.Gege); }
-        Prof.Stop("dessin : corps (" + (Tele != null ? "télescopique" : rag != null ? "pantin" : St.Pose.ToString()) + ")", t0); t0 = Prof.Start();
+        Prof.Stop("dessin : corps (" + (Tele != null ? "télescopique" : Barrow != null ? "brouette" : rag != null ? "pantin" : St.Pose.ToString()) + ")", t0); t0 = Prof.Start();
         Fx.Draw(g);
         Prof.Stop("dessin : particules", t0); t0 = Prof.Start();
         DrawBubble(g);

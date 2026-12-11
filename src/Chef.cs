@@ -278,6 +278,7 @@ partial class ChefForm : Form
             ("Déménager une icône", "Il la porte à une case libre", work, () => Who().CarryNow(), FixedOff),
             ("Pousser au balai", "Une icône, d'une case", work, () => Who().PushNow(), FixedOff),
             ("Télescopique", "Une colonne d'un coup", work, () => Who().TeleNow(), FixedOff),
+            ("Brouette", "Vide un coin encombré", work, () => Who().BarrowNow(), FixedOff),
             ("Changer d'écran", "Direction l'autre écran", work, () => Who().TravelNow(), () => Screen.AllScreens.Length < 2 ? "Un seul écran branché" : null),
         });
         Grid("Pauses", new (string, string, Color, Action, Func<string>)[]
@@ -293,6 +294,7 @@ partial class ChefForm : Form
             ("Provoquer une bagarre", "À coups d'icônes !", fun, () => { if (app.HiddenByUser) app.SetHidden(false); app.FightNow(); },
                 () => TwoOff() ?? (app.Cfg.Fixed ? "Désactivé : icônes fixes" : !app.Cfg.Fights ? "Bagarres coupées (Réglages)" : null)),
             ("Nouvelle app (test)", "Un chantier s'ouvre sur une icône", fun, () => app.SimulateInstall(), null),
+            ("Radio de chantier", "Posée sur la barre des tâches", fun, () => Who().RadioNow(), () => !app.Cfg.Radio ? "Radio coupée (Réglages)" : null),
         });
 
         Text2(p, "Provoquer un dégât :", Left0, y + D(8), fBold, Ink);
@@ -426,6 +428,8 @@ partial class ChefForm : Form
         Row(p, ref y, "Toujours au premier plan", "Ils passent devant les fenêtres ouvertes.", top);
         var discreet = NewSwitch(c.Discreet, app.SetDiscreet);
         Row(p, ref y, "Discrets", "Ils se cachent pendant les jeux et les vidéos en plein écran.", discreet);
+        var radio = NewSwitch(c.Radio, on => { app.SetRadio(on); RefreshAll(); });
+        Row(p, ref y, "Radio de chantier", "Ils dansent quand ta musique passe (seul le niveau du son est lu).", radio);
 
         Section(p, "Les icônes", ref y);
         var mode = NewSegments(new[] { "Ils les déplacent", "Icônes fixes" }, c.Fixed ? 1 : 0, D(270), i => { app.SetFixed(i == 1); RefreshAll(); });

@@ -2,7 +2,7 @@
 
 namespace Ouvrier;
 
-enum Pose { Stand, Walk, Hammer, Sit, Thumbs, Surprise, Nap, Sweep, Stretch, Wipe, Lounge, Throw, Kick }
+enum Pose { Stand, Walk, Hammer, Sit, Thumbs, Surprise, Nap, Sweep, Stretch, Wipe, Lounge, Throw, Kick, Push, Dance }
 enum Prop { Cig, Coffee, Sandwich }
 
 /// <summary>Tout ce qu'il faut pour dessiner une image de l'ouvrier.</summary>
@@ -22,6 +22,10 @@ class CharState
     public float JumpY;         // px locaux (négatif = en l'air)
     public float KickPhase;     // -1 jambe en arrière, 0 repos, 1 jambe tendue devant
     public float CigGlow = 0.4f;
+    public PointF PushHand = new(18f, -34f); // pose Push : où ses mains tiennent les bras de la brouette (local)
+    public float DancePhase;    // pose Dance : 0..1 entre deux temps
+    public float DanceBeat;     // pose Dance : 1 sur le temps, retombe à 0
+    public int DanceStyle;      // pose Dance : 0 bras en l'air, 1 twist
     public bool EyesClosed, Wink, Blink, MouthO, ArmsUp, Scared, Dizzy;
 }
 
@@ -638,6 +642,8 @@ static partial class Art
                 Arm(g, FS(oy), Pt(16f - 10 * MathF.Max(0, k), -34f + oy - 8 * MathF.Max(0, k)), -2.5f);
                 break;
             }
+            case Pose.Push: DrawPushing(g, st); break;
+            case Pose.Dance: DrawDancing(g, st); break;
             default: // Stand, Thumbs, Surprise
             {
                 float oy = st.Pose == Pose.Stand ? MathF.Sin(st.Time * 2.2f) * 0.5f : 0f;

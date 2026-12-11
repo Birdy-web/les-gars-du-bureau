@@ -24,6 +24,13 @@ et **Momo** (casquette rouge, moustache, salopette ardoise, caisse bleue). Ils :
 - **le télescopique** : quand il y a toute une colonne d'icônes à bouger, il sort de l'écran, revient au volant
   d'un chariot télescopique (gyrophare, bip de recul, fumée), les icônes sautent sur les fourches, il les emmène
   et les pose dans une colonne libre, puis repart avec l'engin et revient à pied ;
+- **la brouette** : quand un coin du bureau est encombré, l'un va chercher la brouette, y charge 2 ou 3 vraies icônes
+  (elles s'empilent et dépassent de la caisse) et traverse le bureau en la poussant. Les icônes tressautent aux bosses,
+  parfois l'une tombe : il s'arrête, râle, et revient la ramasser. Arrivé dans un coin dégagé, il bascule la brouette
+  et les icônes glissent chacune jusqu'à une case libre, sans jamais se superposer. À deux, l'un charge et l'autre conduit ;
+- **la radio de chantier** : ils posent une radio sur la barre des tâches. Quand de la musique sort des haut-parleurs,
+  ils viennent danser à côté, et les icônes proches sautillent en rythme (puis reviennent exactement à leur place).
+  Seul le niveau du son de sortie est lu (comme le vumètre du mélangeur de volume) : rien n'est enregistré ;
 - pause clope, pause café, **pause déj** (sandwich, vers midi), **sieste** adossé à la caisse, étirements ;
 - **hamac** : tendu entre deux icônes de la même rangée (nœuds, toile rayée qui se balance, les icônes plient
   sous le poids), sieste dedans, puis on le décroche. Parfois le nœud lâche. S'il n'y a pas deux icônes bien
@@ -119,13 +126,15 @@ Options :
 | `--test=rag\|carry\|sweep\|nap\|coffee\|lunch\|travel\|hammock\|tidy` | déclenche une animation au démarrage (pour tester) |
 | `--test=fight\|chat\|team\|crew` | bagarre, discussion, pause d'équipe, départ puis retour de Momo |
 | `--test=push\|kick\|tele\|drop` | poussée au balai, coup de pied, télescopique, icône lâchée quand on l'attrape (puis coup de pied) |
+| `--test=brouette\|brouette-seul` | la brouette (à deux si Momo est là, ou seul) ; en test, une icône tombe forcément en route |
+| `--test=radio` | pose la radio puis simule 22 s de musique (aucun son n'est lu) : ils dansent, les icônes proches sautillent |
 | `--quit` | demande à l'ouvrier déjà lancé de quitter proprement |
 | `--test=dust\|web\|crack\|leak\|stain` | crée ce dégât et le fait réparer |
 | `--quit=N` | quitte proprement après N secondes (pour les tests) |
 | `--trace=fichier.txt` | journal des scènes (bagarre, discussion) |
 | `--undo` | remet les icônes déménagées à leur place d'origine, puis quitte |
 | `--save-layout` / `--restore-layout` | photographie / restaure la disposition des icônes, puis quitte |
-| `--preview fichier.png` | génère une planche de toutes les poses, des dégâts et du hamac |
+| `--preview fichier.png` | génère une planche de toutes les poses, des dégâts, du hamac, du télescopique, de la brouette et de la radio |
 | `--chef dossier` | une image de chaque onglet du bureau du chef de chantier |
 | `--icons fichier.txt` | liste les icônes du bureau détectées |
 | `--restore-dump fichier.txt` | remet les icônes aux places d'un fichier `--icons` (outil de test) |
@@ -146,14 +155,14 @@ Chacun ouvre le **bureau du chef de chantier**, une seule fenêtre à quatre ong
 = onglet Missions) :
 
 - **Missions** : choisir qui s'y colle (n'importe qui, Gégé ou Momo), puis donner un ordre. Travaux : réparer une
-  icône, réparer un dégât, coup de balai, déménager une icône, pousser au balai, télescopique, changer d'écran.
-  Pauses : clope, pause générale, causette, sieste, hamac. Pour rire : bagarre, nouvelle app (test), provoquer un
-  dégât (poussière, toile, fissure, fuite, tache). Ce qui est impossible sur le moment est grisé, avec la raison.
+  icône, réparer un dégât, coup de balai, déménager une icône, pousser au balai, télescopique, brouette, changer d'écran.
+  Pauses : clope, pause générale, causette, sieste, hamac. Pour rire : bagarre, nouvelle app (test), radio de chantier,
+  provoquer un dégât (poussière, toile, fissure, fuite, tache). Ce qui est impossible sur le moment est grisé, avec la raison.
 - **L'équipe** : Gégé seul ou avec Momo ; pour chacun, nom, couleurs (casquette, t-shirt, salopette, bottes, caisse,
   peau, cheveux), moustache, lunettes, et **caractère** (équilibré, bosseur, flemmard, bagarreur, bavard) qui change
   vraiment ce qu'il a envie de faire. Tenue au hasard, tenue d'origine. Aperçu en grand (clic = autre pose). Tout
   s'applique tout de suite sur le bureau.
-- **Réglages** : taille, bulles, premier plan, discrétion en plein écran ; icônes déplaçables ou fixes, bagarres,
+- **Réglages** : taille, bulles, premier plan, discrétion en plein écran, radio de chantier ; icônes déplaçables ou fixes, bagarres,
   télescopique spontané, remettre les icônes à leur place, photo de la disposition ; usure ; lancement avec Windows.
 - **Rapport** : le rapport de chantier d'aujourd'hui ou depuis le début, par ouvrier.
 
@@ -166,7 +175,8 @@ Seuls les petits mouvements (coup de marteau, coup de balai dessous, poids du ha
 exacte, même si l'appli plante. Tous les déplacements sont notés dans `moved.txt` et annulables depuis les Réglages ou avec
 `--undo`. Le mode **« Icônes fixes »** interdit tout déplacement : il ne reste que les petits mouvements (l'icône
 poussée au balai bouge à peine puis revient, le coup de pied fait juste trembler l'icône… et mal au pied), et pas de
-bagarre ni de télescopique. En plus, une
+bagarre, ni télescopique, ni brouette (les icônes qui sautillent sur la musique, elles, reviennent toujours à leur place).
+En plus, une
 **photo de la disposition** est prise au premier lancement : « Tout remettre comme sur la photo » remet chaque icône
 à sa place, quoi qu'il se soit passé. Si « Organiser automatiquement les icônes » est activé sur le bureau, ils ne
 déplacent pas les icônes du tout (et ne se battent pas).
@@ -182,6 +192,8 @@ déplacent pas les icônes du tout (et ne se battent pas).
 - **64 images/s sur secteur, 30 sur batterie.**
 - Dessin sans les réglages « haute qualité » de GDI+ : deux fois moins cher, sans différence visible.
 - Lecture des icônes toutes les 1,5 s (4 s quand rien n'est visible), rapport de chantier enregistré toutes les 2 min.
+- **Radio** : le niveau du son n'est lu qu'une fois la radio posée, et seulement quand l'équipe est visible.
+
 Fichiers dans `%APPDATA%\LesGarsDuBureau\` : `settings.ini` (réglages), `moved.txt` (positions d'origine des icônes
 déménagées), `layout.txt` (photo de la disposition), `stats.ini` (rapport de chantier), `team.ini` (tenues, noms et caractères), `crash.log` (erreurs éventuelles).
 
@@ -196,6 +208,9 @@ déménagées), `layout.txt` (photo de la disposition), `stats.ini` (rapport de 
 | `src/WorkerMoves.cs` | icônes bousculées : poussée au balai, coup de pied rageur |
 | `src/Tele.cs` | le télescopique : choix de la colonne à déplacer, manœuvre complète |
 | `src/ArtTele.cs` | dessin du télescopique et de son conducteur |
+| `src/Barrow.cs` | la brouette : choix du coin encombré et du coin dégagé, chargement (seul ou à deux), trajet, chute, vidage |
+| `src/ArtBarrow.cs` | dessin de la brouette, de la radio, et des poses « pousse » et « danse » |
+| `src/Radio.cs` | radio de chantier : niveau du son de sortie (`IAudioMeterInformation`), détection de la musique et du tempo, fenêtre de la radio, danse, icônes qui sautillent |
 | `src/Loose.cs` | icônes lâchées ou shootées qui volent, rebondissent et se posent dans la case libre la plus proche |
 | `src/Stats.cs` | compteurs du rapport de chantier |
 | `src/Chef.cs` | le bureau du chef de chantier (missions, équipe, réglages, rapport) et ses contrôles dessinés |

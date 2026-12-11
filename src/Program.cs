@@ -176,10 +176,13 @@ static class Program
             ("Momo surpris", new CharState { Pose = Pose.Surprise, MouthO = true }),
             ("Arme le pied", new CharState { Pose = Pose.Kick, KickPhase = -1 }),
             ("Shoote", new CharState { Pose = Pose.Kick, KickPhase = 1 }),
+            ("Pousse", new CharState { Pose = Pose.Push, WalkPhase = 0.7f }),
+            ("Danse 1", new CharState { Pose = Pose.Dance, DancePhase = 0.5f, DanceBeat = 0.6f, DanceStyle = 0 }),
+            ("Momo danse", new CharState { Pose = Pose.Dance, DancePhase = 0.3f, Time = 0.6f, DanceStyle = 1 }),
         };
         var damages = new[] { WearKind.Dust, WearKind.Web, WearKind.Crack, WearKind.Leak, WearKind.Stain };
         int cw = (int)(100 * sc), ch = (int)(110 * sc);
-        int cols = 5, rows = (poses.Count + 1 + damages.Length + cols - 1) / cols + 2; // + une rangée pour le hamac, une pour le télescopique
+        int cols = 5, rows = (poses.Count + 1 + damages.Length + cols - 1) / cols + 3; // + une rangée pour le hamac, une pour le télescopique, une pour la brouette et la radio
         using var bmp = new Bitmap(cw * cols, ch * rows, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -254,7 +257,7 @@ static class Program
         }
         // hamac (tendu, avec l'ouvrier dedans) et hamac qui pend
         {
-            float y = (rows - 2) * ch;
+            float y = (rows - 3) * ch;
             g.DrawString("Hamac", f, Brushes.White, 6, y + 4);
             var GA = new RectangleF(60, y + 90, 132, 132);
             var GB = new RectangleF(GA.Right + 104 * sc, GA.Y, 132, 132);
@@ -277,7 +280,7 @@ static class Program
         }
         // télescopique : à vide, chargé fourches levées, et dans l'autre sens
         {
-            float y = (rows - 1) * ch;
+            float y = (rows - 2) * ch;
             g.DrawString("Télescopique", f, Brushes.White, 6, y + 4);
             const float ts = 1.45f;
             var setups = new[] { (X: 380f, F: 1, Lift: 0f, Load: 0), (X: 870f, F: 1, Lift: 70f, Load: 3), (X: 1060f, F: -1, Lift: 16f, Load: 2) };
@@ -290,6 +293,38 @@ static class Program
                 for (int k = 0; k < load; k++) FakeIcon(g, new RectangleF(b.X - 24, b.Y - 48 - k * 53, 48, 48), k);
             }
             Art.Use(Look.Gege);
+        }
+        // brouette : poussée avec trois icônes, à vide, basculée ; radio de chantier
+        {
+            float y = (rows - 1) * ch;
+            g.DrawString("Brouette et radio", f, Brushes.White, 6, y + 4);
+            const float bs = 2f;
+            var setups = new[] { (X: 300f, F: 1, Tilt: 0f, Load: 3), (X: 500f, F: -1, Tilt: 0f, Load: 0), (X: 1150f, F: 1, Tilt: 38f, Load: 2) };
+            foreach (var (bx, bf, tilt, load) in setups)
+            {
+                var v = Barrow.For(bs, 48, 48);
+                v.Facing = bf; v.Pos = new PointF(bx, y + ch - 24); v.Tilt = tilt; v.Wheel = 0.5f;
+                for (int k = 0; k < load; k++) { var c = v.Slot(k); FakeIcon(g, new RectangleF(c.X - 24, c.Y - 24, 48, 48), k); }
+                v.Draw(g);
+                Art.Use(bf > 0 ? Look.Gege : Look.Momo);
+                var d = v.DriverSpot;
+                var gp = v.ToScreen(v.Grip);
+                var st = new CharState { Pose = Pose.Push, WalkPhase = 0.7f, PushHand = new PointF((gp.X - d.X) * bf / bs, (gp.Y - d.Y) / bs) };
+                var s = g.Save();
+                g.TranslateTransform(d.X, d.Y);
+                g.ScaleTransform(bs * bf, bs);
+                Art.DrawWorker(g, st);
+                g.Restore(s);
+            }
+            Art.Use(Look.Gege);
+            {
+                var s = g.Save();
+                g.TranslateTransform(1390, y + ch - 24);
+                g.ScaleTransform(2.4f, 2.4f);
+                Art.DrawRadio(g, 1.3f, 0.7f, 0.6f, true);
+                g.Restore(s);
+                for (int k = 0; k < 3; k++) Art.Note(g, 1360 + k * 34, y + ch - 190 - k * 22, 13, k * 10 - 10, Color.FromArgb(255, 214, 40));
+            }
         }
         bmp.Save(path, ImageFormat.Png);
     }

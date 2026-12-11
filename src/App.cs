@@ -18,6 +18,7 @@ class Settings
     public bool Discreet = true;    // se cachent pendant les jeux / vidéos en plein écran
     public bool Tele = true;        // ils vont parfois chercher le télescopique d'eux-mêmes
     public bool AutoUpdate = true;  // installe tout seul les nouvelles versions publiées sur GitHub
+    public bool Radio = true;       // radio de chantier : ils dansent quand de la musique sort des haut-parleurs
 
     static string FilePath => Brand.DataFile("settings.ini");
 
@@ -41,6 +42,7 @@ class Settings
                 if (kv[0] == "discreet") s.Discreet = kv[1] == "1";
                 if (kv[0] == "tele") s.Tele = kv[1] == "1";
                 if (kv[0] == "autoupdate") s.AutoUpdate = kv[1] == "1";
+                if (kv[0] == "radio") s.Radio = kv[1] == "1";
             }
         }
         catch { }
@@ -54,7 +56,7 @@ class Settings
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             File.WriteAllText(FilePath,
                 $"size={Size.ToString(System.Globalization.CultureInfo.InvariantCulture)}\nontop={(OnTop ? 1 : 0)}\nwear={Wear}\nfixed={(Fixed ? 1 : 0)}\n" +
-                $"crew={Crew}\nfights={(Fights ? 1 : 0)}\ntalk={(Talk ? 1 : 0)}\ndiscreet={(Discreet ? 1 : 0)}\ntele={(Tele ? 1 : 0)}\nautoupdate={(AutoUpdate ? 1 : 0)}\n");
+                $"crew={Crew}\nfights={(Fights ? 1 : 0)}\ntalk={(Talk ? 1 : 0)}\ndiscreet={(Discreet ? 1 : 0)}\ntele={(Tele ? 1 : 0)}\nautoupdate={(AutoUpdate ? 1 : 0)}\nradio={(Radio ? 1 : 0)}\n");
         }
         catch { }
     }
@@ -84,6 +86,11 @@ class App : IDisposable
     readonly EventWaitHandle quitSignal = new(false, EventResetMode.AutoReset, QuitEventName);
     public const string QuitEventName = @"Local\" + Brand.Id + ".Quit";
     public IconGrid Grid { get; private set; }
+    /// <summary>La radio de chantier, une fois posée (null sinon).</summary>
+    public RadioBox Radio { get; private set; }
+    /// <summary>Y'a de la musique ? (d'après le seul niveau du son de sortie)</summary>
+    public readonly MusicEar Ear = new();
+    float danceT;
     readonly NotifyIcon tray;
     readonly System.Windows.Forms.Timer timer;
     readonly Stopwatch clock = Stopwatch.StartNew();
@@ -230,6 +237,7 @@ class App : IDisposable
             AbortScenes();
             foreach (var w in Crew) w.Interrupt();
             Loose.FinishAll();
+            Radio?.StopHops();
         }
         catch { }
         IconMover.RestoreAll();
@@ -309,14 +317,17 @@ class App : IDisposable
         Scenes.RemoveAll(s => s.Over);
         foreach (var s in Sites) s.Tick(dt);
         Wear.Tick(dt);
-        Prof.Stop("chantiers + usure (logique)", t0);
+        Prof.Stop("chantiers + usure (logique)", t0); t0 = Prof.Start();
+        TickRadio(dt, real);
+        Prof.Stop("radio", t0);
 
         foreach (var w in Crew) if (!covered.Contains(w.Win.Handle)) RenderWorker(w);
         t0 = Prof.Start();
         foreach (var s in Sites) if (!covered.Contains(s.Handle)) s.Render();
         Prof.Stop("dessin chantiers", t0); t0 = Prof.Start();
         foreach (var d in Wear.List) if (!covered.Contains(d.Handle)) d.Render();
-        Prof.Stop("dessin dégâts", t0);
+        if (Radio != null && !Radio.Still && !covered.Contains(Radio.Handle)) Radio.Render();
+        Prof.Stop("dessin dégâts + radio", t0);
 
         for (int i = Sites.Count - 1; i >= 0; i--)
         {
@@ -364,8 +375,10 @@ class App : IDisposable
             foreach (var w in Crew) if (Hid(w.RenderBounds())) covered.Add(w.Win.Handle);
             foreach (var s in Sites) if (Hid(Rect(s.Handle))) covered.Add(s.Handle);
             foreach (var d in Wear.List) if (Hid(Rect(d.Handle))) covered.Add(d.Handle);
-            asleep = Crew.Count > 0 && covered.Count == Crew.Count + Sites.Count + Wear.List.Count;
+            if (Radio != null && Hid(Rect(Radio.Handle))) covered.Add(Radio.Handle);
+            asleep = Crew.Count > 0 && covered.Count == Crew.Count + Sites.Count + Wear.List.Count + (Radio != null ? 1 : 0);
         }
+        if (asleep) Radio?.StopHops();
         if (asleep == was) return;
         Trace(asleep ? "asleep (desktop covered)" : "awake");
         if (!asleep) { lastT = clock.Elapsed.TotalSeconds; zT = 99; }
@@ -421,6 +434,7 @@ class App : IDisposable
         {
             foreach (var d in Wear.List) Native.SetWindowPos(d.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, f);
             foreach (var s in Sites) Native.SetWindowPos(s.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, f);
+            if (Radio != null) Native.SetWindowPos(Radio.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, f);
             foreach (var w in Crew) Native.SetWindowPos(w.Win.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, f);
         }
         else
@@ -429,9 +443,11 @@ class App : IDisposable
             {
                 foreach (var w in Crew) Native.SetWindowPos(w.Win.Handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, f);
                 foreach (var s in Sites) Native.SetWindowPos(s.Handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, f);
+                if (Radio != null) Native.SetWindowPos(Radio.Handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, f);
                 foreach (var d in Wear.List) Native.SetWindowPos(d.Handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0, f);
             }
             foreach (var w in Crew) Native.SetWindowPos(w.Win.Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, f);
+            if (Radio != null) Native.SetWindowPos(Radio.Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, f);
             foreach (var s in Sites) Native.SetWindowPos(s.Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, f);
             foreach (var d in Wear.List) Native.SetWindowPos(d.Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, f);
         }
@@ -452,6 +468,7 @@ class App : IDisposable
         bool show = !Hidden;
         foreach (var w in Crew) { if (show) w.Win.Show(); else w.Win.Hide(); }
         foreach (var s in Sites) { if (show) s.Show(); else s.Hide(); }
+        if (Radio != null) { if (show) Radio.Show(); else { Radio.StopHops(); Radio.Hide(); } }
         Wear.SetVisible(show);
         if (show) { zT = 99; lastT = clock.Elapsed.TotalSeconds; }
     }
@@ -536,6 +553,55 @@ class App : IDisposable
 
     public void ZOrderSoon() => zT = 99;
 
+    // ------------------------------------------------------------------ radio de chantier
+    /// <summary>Pose la radio (sa propre fenêtre) ; faux si elle est déjà là ou coupée dans les Réglages.</summary>
+    public bool PlaceRadio(PointF at)
+    {
+        if (Radio != null || !cfg.Radio || headless) return false;
+        Radio = new RadioBox(this, at);
+        if (!Hidden) Radio.Show();
+        zT = 99;
+        Trace($"radio posée en ({at.X:0},{at.Y:0})");
+        return true;
+    }
+
+    void RemoveRadio()
+    {
+        if (Radio == null) return;
+        foreach (var w in Crew) if (w.Dancing || w.Activity is "dance" or "radio") w.Interrupt();
+        Radio.StopHops();
+        Radio.Hide();
+        Radio.Dispose();
+        Radio = null;
+        AudioMeter.Close();
+        Ear.Playing = false;
+    }
+
+    public void SetRadio(bool on)
+    {
+        cfg.Radio = on; cfg.Save();
+        if (!on) RemoveRadio();
+    }
+
+    /// <summary>
+    /// Une fois la radio posée : lit le niveau du son de sortie, et quand de la musique passe, les gars libres
+    /// viennent danser (et les icônes proches sautillent). Rien de tout ça quand l'équipe est cachée (plein écran…).
+    /// </summary>
+    void TickRadio(float dt, float real)
+    {
+        foreach (var w in Crew) if (w.Activity == "radio" && !cfg.Radio) w.Interrupt();
+        if (Radio == null) return;
+        bool was = Ear.Playing;
+        Ear.Tick(dt, Ear.Fake > 0 ? 0 : AudioMeter.Peak(real));
+        if (Ear.Playing != was) Trace(Ear.Playing ? "radio: musique !" : "radio: plus de musique");
+        Radio.Tick(dt, Ear, Crew.Any(w => w.Dancing));
+        danceT -= dt;
+        if (!Ear.Playing || danceT > 0) return;
+        danceT = Test != null ? 2f : 5f;
+        foreach (var w in Crew)
+            if (w.CanDance && (Test != null || rnd.NextDouble() < 0.3)) { w.Interrupt(); w.PlanDance(); }
+    }
+
     // ---- mode test (--test=rag|carry|sweep|nap|coffee|travel|hammock|tidy|fight|chat|lunch|team|dust|web|crack|leak|stain) ----
     public string Test;
     /// <summary>--quit=N : quitte proprement après N secondes (pour les tests).</summary>
@@ -580,6 +646,16 @@ class App : IDisposable
             if (testStage == 1 && Crew.Count == 1) { testStage = 2; Trace($"Momo gone at {testT:0.0}s"); }
             if (testStage == 2 && testT > 16f) { testStage = 3; SetCrew(2, false); Trace($"recalled: crew={Crew.Count} momo at {Crew[^1].Pos}"); }
             if (testStage == 3 && testT > 24f) { testStage = 4; Trace($"momo now at {Crew[^1].Pos} act={Crew[^1].Activity}"); }
+            return;
+        }
+        if (testStage == 20)
+        {
+            if (Radio != null) { testStage = 21; testT = 0; Ear.Fake = 22f; foreach (var w in Crew) w.SinceDance = 99; Trace("radio test: musique simulée 22 s"); }
+            return;
+        }
+        if (testStage == 21)
+        {
+            if (testT > 6 && testStage == 21) { testStage = 22; Trace($"radio test: dansent={Crew.Count(w => w.Dancing)} sautillent={Radio?.Hopping}"); }
             return;
         }
         if (testStage == 10)
@@ -630,6 +706,14 @@ class App : IDisposable
                 case "tidy": Worker.TidyNow(); break;
                 case "push": Worker.PushNow(); break;
                 case "tele": Worker.TeleNow(); break;
+                case "brouette": BarrowJob.ForceFall = true; Worker.BarrowNow(); break;
+                case "brouette-seul": BarrowJob.ForceFall = true; Worker.BarrowNow(solo: true); break;
+                case "radio": // pose la radio, puis 22 s de musique simulée (aucun son n'est lu) : ils dansent, les icônes sautillent
+                    if (!cfg.Radio) { Worker.Say("La radio est coupée (Réglages).", 2.4f); break; }
+                    RemoveRadio();
+                    Worker.RadioNow();
+                    testStage = 20;
+                    break;
                 case "kick": Worker.Interrupt(); Worker.PlanKick(); break;
                 case "drop": // il porte une icône… et on l'attrape en route : elle tombe et reste où elle tombe
                     Worker.CarryNow();
@@ -770,6 +854,8 @@ class App : IDisposable
         if (tray != null) { tray.Visible = false; tray.Dispose(); }
         foreach (var s in Sites) s.Dispose();
         Wear.Dispose();
+        Radio?.Dispose();
+        AudioMeter.Close();
         foreach (var w in Crew) w.Win.Dispose();
     }
 }
